@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fauna Farm Care Agrovet Stage 26</title>
+  <style>
+    :root {
+      --primary: #1b5e20;
+      --primary-light: #2e7d32;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --blue: #0284c7;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    header h1 { margin: 0; color: var(--primary); font-size: 1.5rem; }
+    .btn-edit-name { background: #fff; border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; }
+    .btn-edit-name:hover { background: #f9fafb; color: var(--text); }
+    .backup-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { cursor: pointer; border: none; border-radius: 6px; padding: 9px 14px; font-weight: 600; font-size: 0.9rem; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f9fafb; }
+    .btn-danger { background: var(--danger); color: #fff; padding: 5px 10px; font-size: 0.8rem; }
+    .btn-view { background: var(--blue); color: #fff; padding: 5px 10px; font-size: 0.8rem; }
+    .btn-pay { background: var(--primary); color: #fff; padding: 5px 10px; font-size: 0.8rem; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; flex-wrap: wrap; }
+    .tab-btn { background: transparent; color: var(--muted); padding: 8px 14px; border-radius: 6px; }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .card { background: var(--card); border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .card h2 { margin-top: 0; font-size: 1.15rem; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .sub-heading { font-size: 0.95rem; margin: 18px 0 8px; color: #374151; border-left: 3px solid var(--primary); padding-left: 8px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .form-group { display: flex; flex-direction: column; }
+    label { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #374151; }
+    input, select { padding: 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
+    input:focus, select:focus { outline: 2px solid var(--primary-light); border-color: transparent; }
+
+    .variance-box { margin-top: 12px; padding: 10px 14px; border-radius: 6px; font-size: 0.9rem; font-weight: 600; background: #ecfdf5; color: #065f46; }
+    .variance-box.warn { background: #fef3c7; color: #92400e; }
+    .variance-box.danger { background: #fee2e2; color: #991b1b; }
+
+    .receipt-preview-wrap { margin-top: 8px; display: none; align-items: center; gap: 12px; background: #f9fafb; padding: 10px; border-radius: 6px; border: 1px dashed var(--border); }
+    .receipt-preview-wrap img { max-height: 70px; border-radius: 4px; border: 1px solid var(--border); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi { background: var(--card); padding: 16px; border-radius: 10px; border-left: 4px solid var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .kpi.net { border-left-color: var(--blue); }
+    .kpi.exp { border-left-color: var(--danger); }
+    .kpi.warn { border-left-color: var(--warning); }
+    .kpi span { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .kpi strong { display: block; font-size: 1.25rem; margin-top: 4px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+    th { background: #f9fafb; color: #374151; font-weight: 600; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow-x: auto; }
+    .cf-section-row td { background: #f3f4f6; font-weight: 700; color: var(--primary); padding-top: 14px; }
+    .cf-subtotal td { font-weight: 700; background: #f9fafb; }
+    .cf-total td { font-weight: 700; background: #e0f2fe; font-size: 1.05rem; }
+    .neg { color: var(--danger); }
+    .pos { color: var(--primary); }
+
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+    .badge-paid { background: #dcfce7; color: #166534; }
+    .badge-partial { background: #fef3c7; color: #92400e; }
+    .badge-unpaid { background: #fee2e2; color: #991b1b; }
+
+    .bar-bg { background: #e5e7eb; border-radius: 99px; height: 10px; width: 100%; overflow: hidden; }
+    .bar-fill { background: var(--primary); height: 100%; border-radius: 99px; }
+
+    /* Modal */
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 1000; justify-content: center; align-items: center; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-content { background: #fff; border-radius: 10px; max-width: 700px; width: 100%; padding: 20px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .modal-content img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); }
+
+    @media print {
+      .tabs, .backup-controls, .no-print { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #ddd; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand-wrap">
+      <h1 id="shopHeaderTitle">🌿 Fauna Farm Care Agrovet Stage 26</h1>
+      <button class="btn-edit-name no-print" onclick="editShopName()">Edit Name</button>
+    </div>
+    <div class="backup-controls">
+      <button class="btn-outline" onclick="exportCSV()">Export Daily CSV</button>
+      <button class="btn-outline" onclick="exportPurchasesCSV()">Export Purchases CSV</button>
+      <button class="btn-outline" onclick="downloadBackup()">Backup JSON</button>
+      <button class="btn-outline" onclick="document.getElementById('restoreFile').click()">Restore JSON</button>
+      <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreBackup(event)" />
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('daily', this)">Daily Entry</button>
+    <button class="tab-btn" onclick="switchTab('purchases', this)">Purchases & Creditors</button>
+    <button class="tab-btn" onclick="switchTab('transfers', this)">Spouse Transfers</button>
+    <button class="tab-btn" onclick="switchTab('cashusage', this)">Cash Usage & Balances</button>
+    <button class="tab-btn" onclick="switchTab('monthly', this)">Monthly P&L</button>
+    <button class="tab-btn" onclick="switchTab('yearly', this)">Yearly P&L</button>
+    <button class="tab-btn" onclick="switchTab('cashflow', this)">Cash Flow Statement</button>
+  </div>
+
+  <!-- DAILY ENTRY SECTION -->
+  <div id="daily" class="section active">
+    <div class="card">
+      <h2>Feed Daily POS, Stock Count, Transfers & Expenses (KES)</h2>
+      <form id="entryForm" onsubmit="saveEntry(event)">
+        <div class="grid">
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="date" onchange="checkStockLoss()" required />
+          </div>
+          <div class="form-group">
+            <label>POS Total Sales (Taxable / TOT)</label>
+            <input type="number" id="sales" min="0" step="0.01" value="0" oninput="checkVariance()" required />
+          </div>
+          <div class="form-group">
+            <label>POS Cost of Goods (COGS)</label>
+            <input type="number" id="cogs" min="0" step="0.01" value="0" oninput="checkStockLoss()" required />
+          </div>
+        </div>
+
+        <h3 class="sub-heading">1. Daily Sales Payment Reconciliation</h3>
+        <div class="grid">
+          <div class="form-group">
+            <label>Cash Sales Received</label>
+            <input type="number" id="cash" min="0" step="0.01" value="0" oninput="checkVariance()" />
+          </div>
+          <div class="form-group">
+            <label>M-Pesa Till / Paybill Sales</label>
+            <input type="number" id="mpesa" min="0" step="0.01" value="0" oninput="checkVariance()" />
+          </div>
+          <div class="form-group">
+            <label>Credit Sales (Debtors)</label>
+            <input type="number" id="credit" min="0" step="0.01" value="0" oninput="checkVariance()" />
+          </div>
+        </div>
+        <div id="varianceBox" class="variance-box">Reconciliation: Balanced (KES 0.00 difference)</div>
+
+        <h3 class="sub-heading">2. Daily Stock Loss & Spouse Transfers (At Buying Cost — Excluded from TOT)</h3>
+        <div class="grid">
+          <div class="form-group">
+            <label>Opening Stock (At Cost)</label>
+            <input type="number" id="openingStock" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+          </div>
+          <div class="form-group">
+            <label>Closing Stock (Physical Count at Cost)</label>
+            <input type="number" id="closingStock" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+          </div>
+          <div class="form-group">
+            <label>Stock Transfer IN (From Spouse)</label>
+            <input type="number" id="transferIn" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+          </div>
+          <div class="form-group">
+            <label>Stock Transfer OUT (To Spouse)</label>
+            <input type="number" id="transferOut" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+          </div>
+          <div class="form-group">
+            <label>Today's Purchases (Auto from Purchases Tab)</label>
+            <input type="text" id="todayPurchasesDisplay" value="KES 0.00" readonly style="background:#f3f4f6; color:#4b5563;" />
+          </div>
+        </div>
+        <div id="stockLossBox" class="variance-box">Stock Check: Enter Opening & Closing Stock to calculate daily stock loss.</div>
+
+        <h3 class="sub-heading">3. Operating Expenses & Known Write-offs</h3>
+        <div class="grid">
+          <div class="form-group">
+            <label>Operating Expense Paid</label>
+            <input type="number" id="opex" min="0" step="0.01" value="0" />
+          </div>
+          <div class="form-group">
+            <label>Expense Category</label>
+            <select id="opexCategory">
+              <option value="None">None</option>
+              <option value="Rent">Rent</option>
+              <option value="Electricity & Fridge">Electricity & Fridge</option>
+              <option value="Salaries & Wages">Salaries & Wages</option>
+              <option value="Licenses (VMD/PCPB/County)">Licenses (VMD/PCPB/County)</option>
+              <option value="Transport & Packaging">Transport & Packaging</option>
+              <option value="KRA Taxes">KRA Taxes</option>
+              <option value="Other OPEX">Other OPEX</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Known Expired / Damaged Write-off</label>
+            <input type="number" id="writeoff" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+          </div>
+        </div>
+
+        <h3 class="sub-heading">4. Other Cash Movements</h3>
+        <div class="grid">
+          <div class="form-group">
+            <label>Debtor Collections (Old Credit Paid)</label>
+            <input type="number" id="debtorCollections" min="0" step="0.01" value="0" />
+          </div>
+          <div class="form-group">
+            <label>Quick Cash Stock Purchase (Unlisted)</label>
+            <input type="number" id="supplierPayments" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+          </div>
+          <div class="form-group">
+            <label>Equipment / Asset Purchase</label>
+            <input type="number" id="equipmentPurchase" min="0" step="0.01" value="0" />
+          </div>
+          <div class="form-group">
+            <label>Loan / Capital Received</label>
+            <input type="number" id="loanReceived" min="0" step="0.01" value="0" />
+          </div>
+          <div class="form-group">
+            <label>Loan Repayment Paid</label>
+            <input type="number" id="loanRepayment" min="0" step="0.01" value="0" />
+          </div>
+          <div class="form-group">
+            <label>Owner's Drawings (Personal Use)</label>
+            <input type="number" id="drawings" min="0" step="0.01" value="0" />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 14px;">
+          <label>Notes (e.g. Items transferred to/from spouse, daily summary)</label>
+          <input type="text" id="notes" placeholder="Optional details..." />
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button type="submit" class="btn-primary">Save Daily Entry</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Recent Daily Entries</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th class="num">Sales</th>
+              <th class="num">COGS</th>
+              <th class="num">OPEX</th>
+              <th class="num">Stock Loss</th>
+              <th class="num">Net Profit</th>
+              <th>Notes</th>
+              <th class="no-print">Action</th>
+            </tr>
+          </thead>
+          <tbody id="recentTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PURCHASES & CREDITORS SECTION -->
+  <div id="purchases" class="section">
+    <div class="kpi-grid" id="creditorKPIs"></div>
+
+    <div class="card no-print">
+      <h2>Record Specific Purchase & Link Receipt</h2>
+      <form id="purchaseForm" onsubmit="savePurchase(event)">
+        <div class="grid">
+          <div class="form-group">
+            <label>Purchase Date</label>
+            <input type="date" id="pDate" required />
+          </div>
+          <div class="form-group">
+            <label>Supplier / Creditor Name</label>
+            <input type="text" id="pSupplier" placeholder="e.g. Unga Farm Care, Ultravetis" list="supplierSuggestions" required />
+            <datalist id="supplierSuggestions"></datalist>
+          </div>
+          <div class="form-group">
+            <label>Invoice / eTIMS Receipt #</label>
+            <input type="text" id="pInvoice" placeholder="e.g. INV-2045" />
+          </div>
+          <div class="form-group">
+            <label>Total Purchase Amount (KES)</label>
+            <input type="number" id="pTotal" min="0.01" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label>Amount Paid Today (KES)</label>
+            <input type="number" id="pPaid" min="0" step="0.01" value="0" required />
+          </div>
+          <div class="form-group">
+            <label>Payment Due Date (If Credit)</label>
+            <input type="date" id="pDueDate" />
+          </div>
+        </div>
+
+        <div class="grid" style="margin-top: 14px;">
+          <div class="form-group">
+            <label>Upload Receipt / Invoice Image for This Purchase</label>
+            <input type="file" id="pReceiptFile" accept="image/*" onchange="handlePurchaseReceipt(event)" />
+          </div>
+          <div class="form-group">
+            <label>Items Purchased / Notes</label>
+            <input type="text" id="pNotes" placeholder="e.g. 20 bags Dairy Meal, 10 Dewormers" />
+          </div>
+        </div>
+
+        <div id="pReceiptPreviewWrap" class="receipt-preview-wrap">
+          <img id="pReceiptPreviewImg" src="" alt="Purchase receipt preview" />
+          <div>
+            <strong style="font-size:0.85rem;">Receipt linked & compressed</strong>
+            <div style="font-size:0.8rem; color:#6b7280;" id="pReceiptSizeInfo"></div>
+          </div>
+          <button type="button" class="btn-danger" onclick="clearPurchaseReceipt()" style="margin-left:auto;">Remove</button>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button type="submit" class="btn-primary">Save Purchase & Link Receipt</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Creditors Summary (Balances Owed by Supplier)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Supplier / Creditor</th>
+              <th class="num">Total Purchased</th>
+              <th class="num">Total Paid</th>
+              <th class="num">Balance Owed</th>
+            </tr>
+          </thead>
+          <tbody id="creditorsSummaryTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Purchase Invoices & Linked Receipts</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Supplier & Invoice #</th>
+              <th class="num">Total</th>
+              <th class="num">Paid</th>
+              <th class="num">Balance</th>
+              <th>Status / Due</th>
+              <th>Receipt</th>
+              <th class="no-print">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="purchasesLedgerTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPOUSE INTER-SHOP TRANSFERS SECTION -->
+  <div id="transfers" class="section">
+    <div class="kpi-grid" id="transferKPIs"></div>
+
+    <div class="card no-print">
+      <h2>Record Cash / M-Pesa Settlement Between Shops</h2>
+      <p style="font-size:0.85rem; color:var(--muted); margin-top:0;">
+        Stock transfers are logged in <strong>Daily Entry</strong> (Section 2) at buying cost and never affect TOT. Use this form when either shop sends money to settle the net balance.
+      </p>
+      <form id="settlementForm" onsubmit="saveSettlement(event)">
+        <div class="grid">
+          <div class="form-group">
+            <label>Settlement Date</label>
+            <input type="date" id="sDate" required />
+          </div>
+          <div class="form-group">
+            <label>Direction</label>
+            <select id="sDirection">
+              <option value="received">Spouse Paid You (Cash/M-Pesa In)</option>
+              <option value="paid">You Paid Spouse (Cash/M-Pesa Out)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Amount (KES)</label>
+            <input type="number" id="sAmount" min="0.01" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label>Reference / Notes</label>
+            <input type="text" id="sNotes" placeholder="e.g. M-Pesa Ref, Month-end settlement" />
+          </div>
+        </div>
+        <div style="margin-top: 14px;">
+          <button type="submit" class="btn-primary">Save Settlement</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Inter-Shop Transfer & Settlement Ledger</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Activity</th>
+              <th class="num">Stock Sent Out (You → Spouse)</th>
+              <th class="num">Stock Received In (Spouse → You)</th>
+              <th class="num">Settlement</th>
+              <th class="num">Net Balance (+ Spouse Owes You)</th>
+              <th class="no-print">Action</th>
+            </tr>
+          </thead>
+          <tbody id="transfersLedgerTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CASH USAGE & RUNNING BALANCES SECTION -->
+  <div id="cashusage" class="section">
+    <div class="card no-print">
+      <h2>Opening Balance & Filter</h2>
+      <div class="grid" style="align-items:end;">
+        <div class="form-group">
+          <label>Starting / Opening Cash Balance (Cash + M-Pesa + Bank)</label>
+          <input type="number" id="globalOpeningBalance" step="0.01" value="0" oninput="saveGlobalOpeningAndRender()" />
+        </div>
+        <div class="form-group">
+          <label>Filter by Month (Leave blank for All Time)</label>
+          <input type="month" id="usageMonthFilter" onchange="renderCashUsage()" />
+        </div>
+        <div>
+          <button class="btn-outline" onclick="document.getElementById('usageMonthFilter').value=''; renderCashUsage();" style="width:100%;">Show All Time</button>
+        </div>
+        <div>
+          <button class="btn-primary" onclick="window.print()" style="width:100%;">Print / Save PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="usageKPIs"></div>
+
+    <div class="card">
+      <h2>How Cash Acquired Was Used</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Cash Usage Category</th>
+              <th class="num">Amount Used (KES)</th>
+              <th class="num">% of Cash Acquired</th>
+              <th style="width:28%;">Share</th>
+            </tr>
+          </thead>
+          <tbody id="usageBreakdownTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Daily Cash Ledger & Running Balance</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type / Description</th>
+              <th class="num">Cash Acquired (In)</th>
+              <th class="num">Cash Used (Out)</th>
+              <th class="num">Running Balance</th>
+              <th>Receipt</th>
+            </tr>
+          </thead>
+          <tbody id="runningBalanceTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MONTHLY P&L SECTION -->
+  <div id="monthly" class="section">
+    <div class="card no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div class="form-group" style="flex-direction:row; align-items:center; gap:10px;">
+        <label style="margin:0;">Select Month:</label>
+        <input type="month" id="reportMonth" onchange="renderMonthly()" />
+      </div>
+      <button class="btn-primary" onclick="window.print()">Print / Save PDF</button>
+    </div>
+    <div class="kpi-grid" id="monthlyKPIs"></div>
+    <div class="card">
+      <h2 id="monthlyTitle">Monthly Profit & Loss Statement</h2>
+      <div class="table-wrap"><table><tbody id="monthlyPLTable"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- YEARLY P&L SECTION -->
+  <div id="yearly" class="section">
+    <div class="card no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div class="form-group" style="flex-direction:row; align-items:center; gap:10px;">
+        <label style="margin:0;">Select Year:</label>
+        <input type="number" id="reportYear" min="2020" max="2099" onchange="renderYearly()" style="width:100px;" />
+      </div>
+      <button class="btn-primary" onclick="window.print()">Print / Save PDF</button>
+    </div>
+    <div class="kpi-grid" id="yearlyKPIs"></div>
+    <div class="card">
+      <h2 id="yearlyTitle">Yearly Month-by-Month Breakdown</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="num">Sales</th>
+              <th class="num">COGS</th>
+              <th class="num">Gross Profit</th>
+              <th class="num">OPEX</th>
+              <th class="num">Stock Loss</th>
+              <th class="num">Net Profit</th>
+            </tr>
+          </thead>
+          <tbody id="yearlyTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CASH FLOW STATEMENT SECTION -->
+  <div id="cashflow" class="section">
+    <div class="card no-print">
+      <div class="grid" style="align-items:end;">
+        <div class="form-group">
+          <label>Report Period Type</label>
+          <select id="cfPeriodType" onchange="toggleCFPeriodInputs()">
+            <option value="month">Monthly</option>
+            <option value="year">Yearly</option>
+          </select>
+        </div>
+        <div class="form-group" id="cfMonthWrap">
+          <label>Select Month</label>
+          <input type="month" id="cfMonth" onchange="loadOpeningCashAndRenderCF()" />
+        </div>
+        <div class="form-group" id="cfYearWrap" style="display:none;">
+          <label>Select Year</label>
+          <input type="number" id="cfYear" min="2020" max="2099" onchange="loadOpeningCashAndRenderCF()" />
+        </div>
+        <div class="form-group">
+          <label>Opening Cash Balance (Cash + M-Pesa + Bank)</label>
+          <input type="number" id="openingCash" step="0.01" value="0" oninput="saveOpeningCashAndRenderCF()" />
+        </div>
+        <div>
+          <button class="btn-primary" onclick="window.print()" style="width:100%;">Print / Save PDF</button>
+        </div>
+      </div>
+    </div>
+    <div class="kpi-grid" id="cfKPIs"></div>
+    <div class="card">
+      <h2 id="cfTitle">Statement of Cash Flows</h2>
+      <div class="table-wrap"><table><tbody id="cfTable"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIPT VIEWER MODAL -->
+<div id="receiptModal" class="modal-backdrop" onclick="if(event.target===this) closeReceiptModal()">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="modalTitle" style="margin:0; color:var(--primary);">Purchase Receipt</h3>
+      <div style="display:flex; gap:8px;">
+        <a id="modalDownload" class="btn-outline" style="text-decoration:none; padding:6px 12px; font-size:0.85rem;" download="receipt.jpg">Download</a>
+        <button class="btn-danger" onclick="closeReceiptModal()">Close</button>
+      </div>
+    </div>
+    <img id="modalImage" src="" alt="Saved Receipt" />
+  </div>
+</div>
+
+<!-- CREDITOR PAYMENT MODAL -->
+<div id="payModal" class="modal-backdrop" onclick="if(event.target===this) closePayModal()">
+  <div class="modal-content" style="max-width:440px;">
+    <div class="modal-header">
+      <h3 id="payModalTitle" style="margin:0; color:var(--primary);">Record Creditor Payment</h3>
+      <button class="btn-danger" onclick="closePayModal()">Close</button>
+    </div>
+    <form onsubmit="submitCreditorPayment(event)">
+      <input type="hidden" id="payPurchaseId" />
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Payment Date</label>
+        <input type="date" id="payDate" required />
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Amount Paid (KES)</label>
+        <input type="number" id="payAmount" min="0.01" step="0.01" required />
+      </div>
+      <div class="form-group" style="margin-bottom:16px;">
+        <label>Payment Reference (e.g. M-Pesa Code / Cash)</label>
+        <input type="text" id="payNote" placeholder="e.g. M-Pesa QWE123..." />
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%;">Confirm Payment</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'agrovet_accounting_v1';
+  const PURCHASES_KEY = 'agrovet_purchases_v1';
+  const SETTLEMENTS_KEY = 'agrovet_spouse_settlements_v1';
+  const OPENING_KEY = 'agrovet_opening_cash_v1';
+  const GLOBAL_OPENING_KEY = 'agrovet_global_opening_v1';
+  const SHOP_NAME_KEY = 'agrovet_shop_name_v1';
+  const DEFAULT_SHOP_NAME = 'Fauna Farm Care Agrovet Stage 26';
+
+  let entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  let purchases = JSON.parse(localStorage.getItem(PURCHASES_KEY)) || [];
+  let spouseSettlements = JSON.parse(localStorage.getItem(SETTLEMENTS_KEY)) || [];
+  let openingBalances = JSON.parse(localStorage.getItem(OPENING_KEY)) || {};
+  let globalOpeningBalance = parseFloat(localStorage.getItem(GLOBAL_OPENING_KEY)) || 0;
+  let shopName = localStorage.getItem(SHOP_NAME_KEY) || DEFAULT_SHOP_NAME;
+  let currentPurchaseReceipt = '';
+
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('date').value = today;
+  document.getElementById('pDate').value = today;
+  document.getElementById('sDate').value = today;
+  document.getElementById('reportMonth').value = today.slice(0, 7);
+  document.getElementById('reportYear').value = today.slice(0, 4);
+  document.getElementById('cfMonth').value = today.slice(0, 7);
+  document.getElementById('cfYear').value = today.slice(0, 4);
+  document.getElementById('globalOpeningBalance').value = globalOpeningBalance;
+
+  function applyShopName() {
+    document.title = shopName;
+    document.getElementById('shopHeaderTitle').textContent = '🌿 ' + shopName;
+  }
+
+  function editShopName() {
+    const updated = prompt('Enter your Agrovet name:', shopName);
+    if (updated && updated.trim()) {
+      shopName = updated.trim();
+      localStorage.setItem(SHOP_NAME_KEY, shopName);
+      applyShopName();
+    }
+  }
+
+  function getFileSlug() {
+    return shopName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agrovet';
+  }
+
+  const fmt = (n) => {
+    const val = Number(n || 0);
+    const abs = Math.abs(val).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return val < 0 ? `-KES ${abs}` : `KES ${abs}`;
+  };
+
+  function switchTab(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+    if (id === 'daily') checkStockLoss();
+    if (id === 'purchases') renderPurchases();
+    if (id === 'transfers') renderTransfers();
+    if (id === 'cashusage') renderCashUsage();
+    if (id === 'monthly') renderMonthly();
+    if (id === 'yearly') renderYearly();
+    if (id === 'cashflow') loadOpeningCashAndRenderCF();
+  }
+
+  // DAILY STOCK LOSS CALCULATION (INCLUDES TRANSFERS IN & OUT)
+  function getLoggedPurchasesForDate(dateStr) {
+    return purchases
+      .filter(p => p.date === dateStr)
+      .reduce((sum, p) => sum + (p.total || 0), 0);
+  }
+
+  function prefillOpeningStock() {
+    const lastWithClosing = entries.find(e => (e.closingStock || 0) > 0);
+    if (lastWithClosing) {
+      document.getElementById('openingStock').value = lastWithClosing.closingStock;
+    }
+  }
+
+  function calculateDailyStockLoss() {
+    const dateStr = document.getElementById('date').value;
+    const opening = parseFloat(document.getElementById('openingStock').value) || 0;
+    const closing = parseFloat(document.getElementById('closingStock').value) || 0;
+    const transferIn = parseFloat(document.getElementById('transferIn').value) || 0;
+    const transferOut = parseFloat(document.getElementById('transferOut').value) || 0;
+    const cogs = parseFloat(document.getElementById('cogs').value) || 0;
+    const quickPurchases = parseFloat(document.getElementById('supplierPayments').value) || 0;
+    const tabPurchases = getLoggedPurchasesForDate(dateStr);
+    const totalPurchases = tabPurchases + quickPurchases;
+    const expectedClosing = opening + totalPurchases + transferIn - cogs - transferOut;
+    const loss = (opening > 0 || closing > 0) ? (expectedClosing - closing) : 0;
+    return { opening, closing, transferIn, transferOut, totalPurchases, tabPurchases, expectedClosing, loss };
+  }
+
+  function checkStockLoss() {
+    const { opening, closing, tabPurchases, expectedClosing, loss } = calculateDailyStockLoss();
+    const writeoff = parseFloat(document.getElementById('writeoff').value) || 0;
+    document.getElementById('todayPurchasesDisplay').value = fmt(tabPurchases);
+    const box = document.getElementById('stockLossBox');
+
+    if (opening === 0 && closing === 0) {
+      box.className = 'variance-box';
+      box.textContent = 'Stock Check: Enter Opening & Closing Stock to calculate daily stock loss.';
+      return;
+    }
+
+    if (loss > 0.01) {
+      const unexplained = loss - writeoff;
+      box.className = 'variance-box danger';
+      box.textContent = `Stock Loss Detected: ${fmt(loss)} (Expected Closing: ${fmt(expectedClosing)} vs Actual: ${fmt(closing)})${writeoff > 0 ? ` — Unexplained: ${fmt(unexplained)}` : ''}`;
+    } else if (loss < -0.01) {
+      box.className = 'variance-box warn';
+      box.textContent = `Stock Surplus: ${fmt(Math.abs(loss))} (Actual Closing is higher than Expected ${fmt(expectedClosing)})`;
+    } else {
+      box.className = 'variance-box';
+      box.textContent = `Stock Balanced: KES 0.00 loss (Expected Closing: ${fmt(expectedClosing)})`;
+    }
+  }
+
+  // SPOUSE SETTLEMENTS & TRANSFERS LEDGER
+  function saveSettlement(e) {
+    e.preventDefault();
+    const settlement = {
+      id: Date.now(),
+      date: document.getElementById('sDate').value,
+      direction: document.getElementById('sDirection').value,
+      amount: parseFloat(document.getElementById('sAmount').value) || 0,
+      notes: document.getElementById('sNotes').value.trim()
+    };
+    spouseSettlements.push(settlement);
+    spouseSettlements.sort((a, b) => b.date.localeCompare(a.date));
+    localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
+    e.target.reset();
+    document.getElementById('sDate').value = today;
+    renderTransfers();
+  }
+
+  function deleteSettlement(id) {
+    if (!confirm('Delete this settlement record?')) return;
+    spouseSettlements = spouseSettlements.filter(s => s.id !== id);
+    localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
+    renderTransfers();
+  }
+
+  function renderTransfers() {
+    const events = [];
+    let totalOut = 0, totalIn = 0, totalReceived = 0, totalPaid = 0;
+
+    entries.forEach(e => {
+      const tIn = e.transferIn || 0;
+      const tOut = e.transferOut || 0;
+      if (tIn > 0 || tOut > 0) {
+        totalOut += tOut;
+        totalIn += tIn;
+        events.push({
+          type: 'stock',
+          id: e.id,
+          date: e.date,
+          desc: e.notes ? `Stock Transfer (${e.notes})` : 'Inter-Shop Stock Transfer',
+          outAmt: tOut,
+          inAmt: tIn,
+          settlementAmt: 0,
+          netDelta: tOut - tIn
+        });
+      }
+    });
+
+    spouseSettlements.forEach(s => {
+      if (s.direction === 'received') {
+        totalReceived += s.amount;
+        events.push({
+          type: 'settlement',
+          id: s.id,
+          date: s.date,
+          desc: `Settlement Received from Spouse${s.notes ? ' — ' + s.notes : ''}`,
+          outAmt: 0,
+          inAmt: 0,
+          settlementAmt: -s.amount,
+          netDelta: -s.amount
+        });
+      } else {
+        totalPaid += s.amount;
+        events.push({
+          type: 'settlement',
+          id: s.id,
+          date: s.date,
+          desc: `Settlement Paid to Spouse${s.notes ? ' — ' + s.notes : ''}`,
+          outAmt: 0,
+          inAmt: 0,
+          settlementAmt: s.amount,
+          netDelta: s.amount
+        });
+      }
+    });
+
+    events.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+
+    let runningNet = 0;
+    const rows = events.map(ev => {
+      runningNet += ev.netDelta;
+      const balLabel = runningNet > 0.01
+        ? `Spouse owes ${fmt(runningNet)}`
+        : (runningNet < -0.01 ? `You owe ${fmt(Math.abs(runningNet))}` : 'Settled (KES 0.00)');
+      const actionBtn = ev.type === 'settlement'
+        ? `<button class="btn-danger" onclick="deleteSettlement(${ev.id})">Del</button>`
+        : `<span style="color:#9ca3af;font-size:0.75rem;">Daily Entry</span>`;
+      return `<tr>
+        <td>${ev.date}</td>
+        <td>${ev.desc}</td>
+        <td class="num pos">${ev.outAmt > 0 ? fmt(ev.outAmt) : '—'}</td>
+        <td class="num neg">${ev.inAmt > 0 ? fmt(ev.inAmt) : '—'}</td>
+        <td class="num">${ev.settlementAmt !== 0 ? fmt(Math.abs(ev.settlementAmt)) : '—'}</td>
+        <td class="num" style="font-weight:700; color:${runningNet > 0 ? 'var(--primary)' : (runningNet < 0 ? 'var(--danger)' : 'var(--muted)')};">${balLabel}</td>
+        <td class="no-print">${actionBtn}</td>
+      </tr>`;
+    });
+
+    const netBalanceText = runningNet > 0.01
+      ? `Spouse Owes You ${fmt(runningNet)}`
+      : (runningNet < -0.01 ? `You Owe Spouse ${fmt(Math.abs(runningNet))}` : 'Settled (KES 0.00)');
+
+    document.getElementById('transferKPIs').innerHTML = `
+      <div class="kpi"><span>Stock Sent Out (You → Spouse)</span><strong>${fmt(totalOut)}</strong></div>
+      <div class="kpi warn"><span>Stock Received (Spouse → You)</span><strong>${fmt(totalIn)}</strong></div>
+      <div class="kpi net"><span>Net Settlements (In - Out)</span><strong>${fmt(totalReceived - totalPaid)}</strong></div>
+      <div class="kpi ${runningNet < 0 ? 'exp' : ''}"><span>Current Net Balance</span><strong>${netBalanceText}</strong></div>
+    `;
+
+    document.getElementById('transfersLedgerTable').innerHTML = rows.length
+      ? rows.reverse().join('')
+      : '<tr><td colspan="7" style="text-align:center;color:#6b7280;">No inter-shop transfers or settlements recorded yet.</td></tr>';
+  }
+
+  // PURCHASE RECEIPT COMPRESSION
+  function handlePurchaseReceipt(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 900;
+        let width = img.width, height = img.height;
+        if (width > MAX_WIDTH) {
+          height = Math.round((height * MAX_WIDTH) / width);
+          width = MAX_WIDTH;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        currentPurchaseReceipt = canvas.toDataURL('image/jpeg', 0.65);
+
+        const kb = Math.round((currentPurchaseReceipt.length * 3) / 4 / 1024);
+        document.getElementById('pReceiptPreviewImg').src = currentPurchaseReceipt;
+        document.getElementById('pReceiptSizeInfo').textContent = `Compressed size: ~${kb} KB`;
+        document.getElementById('pReceiptPreviewWrap').style.display = 'flex';
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearPurchaseReceipt() {
+    currentPurchaseReceipt = '';
+    document.getElementById('pReceiptFile').value = '';
+    document.getElementById('pReceiptPreviewWrap').style.display = 'none';
+  }
+
+  function openPurchaseReceiptModal(id) {
+    const p = purchases.find(item => item.id === id);
+    if (!p || !p.receiptImage) return;
+    document.getElementById('modalTitle').textContent = `${p.supplier} (${p.invoice || p.date})`;
+    document.getElementById('modalImage').src = p.receiptImage;
+    document.getElementById('modalDownload').href = p.receiptImage;
+    document.getElementById('modalDownload').download = `receipt-${p.supplier.replace(/\s+/g,'-')}-${p.date}.jpg`;
+    document.getElementById('receiptModal').classList.add('open');
+  }
+
+  function closeReceiptModal() {
+    document.getElementById('receiptModal').classList.remove('open');
+  }
+
+  // PURCHASES & CREDITORS LOGIC
+  function getPurchasePaidTotal(p) {
+    return (p.payments || []).reduce((sum, pay) => sum + (pay.amount || 0), 0);
+  }
+
+  function savePurchase(e) {
+    e.preventDefault();
+    const total = parseFloat(document.getElementById('pTotal').value) || 0;
+    const paidNow = parseFloat(document.getElementById('pPaid').value) || 0;
+    if (paidNow > total) {
+      alert('Amount paid cannot exceed the total purchase amount.');
+      return;
+    }
+    const pDate = document.getElementById('pDate').value;
+    const purchase = {
+      id: Date.now(),
+      date: pDate,
+      supplier: document.getElementById('pSupplier').value.trim(),
+      invoice: document.getElementById('pInvoice').value.trim(),
+      total: total,
+      dueDate: document.getElementById('pDueDate').value,
+      notes: document.getElementById('pNotes').value.trim(),
+      receiptImage: currentPurchaseReceipt || '',
+      payments: paidNow > 0 ? [{ date: pDate, amount: paidNow, note: 'Initial payment at purchase' }] : []
+    };
+
+    purchases.push(purchase);
+    purchases.sort((a, b) => b.date.localeCompare(a.date));
+    try {
+      localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+    } catch {
+      purchases.shift();
+      alert('Browser storage is full! Click "Backup JSON" and remove older receipt images.');
+      return;
+    }
+    e.target.reset();
+    clearPurchaseReceipt();
+    document.getElementById('pDate').value = today;
+    renderPurchases();
+  }
+
+  function deletePurchase(id) {
+    if (!confirm('Delete this purchase and its linked receipt/payments?')) return;
+    purchases = purchases.filter(p => p.id !== id);
+    localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+    renderPurchases();
+  }
+
+  function openPayModal(id) {
+    const p = purchases.find(item => item.id === id);
+    if (!p) return;
+    const balance = p.total - getPurchasePaidTotal(p);
+    document.getElementById('payPurchaseId').value = id;
+    document.getElementById('payModalTitle').textContent = `Pay ${p.supplier} (Bal: ${fmt(balance)})`;
+    document.getElementById('payDate').value = today;
+    document.getElementById('payAmount').value = balance.toFixed(2);
+    document.getElementById('payAmount').max = balance.toFixed(2);
+    document.getElementById('payNote').value = '';
+    document.getElementById('payModal').classList.add('open');
+  }
+
+  function closePayModal() {
+    document.getElementById('payModal').classList.remove('open');
+  }
+
+  function submitCreditorPayment(e) {
+    e.preventDefault();
+    const id = Number(document.getElementById('payPurchaseId').value);
+    const p = purchases.find(item => item.id === id);
+    if (!p) return;
+    const amt = parseFloat(document.getElementById('payAmount').value) || 0;
+    const balance = p.total - getPurchasePaidTotal(p);
+    if (amt <= 0 || amt > balance + 0.01) {
+      alert('Enter a valid amount up to the remaining balance.');
+      return;
+    }
+    p.payments = p.payments || [];
+    p.payments.push({
+      date: document.getElementById('payDate').value,
+      amount: amt,
+      note: document.getElementById('payNote').value.trim() || 'Creditor settlement'
+    });
+    localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+    closePayModal();
+    renderPurchases();
+  }
+
+  function renderPurchases() {
+    let totalPurchased = 0, totalPaid = 0, overdueTotal = 0;
+    const bySupplier = {};
+
+    purchases.forEach(p => {
+      const paid = getPurchasePaidTotal(p);
+      const bal = Math.max(0, p.total - paid);
+      totalPurchased += p.total;
+      totalPaid += paid;
+      if (bal > 0 && p.dueDate && p.dueDate < today) overdueTotal += bal;
+
+      if (!bySupplier[p.supplier]) bySupplier[p.supplier] = { total: 0, paid: 0, bal: 0 };
+      bySupplier[p.supplier].total += p.total;
+      bySupplier[p.supplier].paid += paid;
+      bySupplier[p.supplier].bal += bal;
+    });
+
+    const totalOwed = totalPurchased - totalPaid;
+
+    document.getElementById('supplierSuggestions').innerHTML = Object.keys(bySupplier)
+      .map(s => `<option value="${s}">`).join('');
+
+    document.getElementById('creditorKPIs').innerHTML = `
+      <div class="kpi"><span>Total Purchases</span><strong>${fmt(totalPurchased)}</strong></div>
+      <div class="kpi net"><span>Total Paid</span><strong>${fmt(totalPaid)}</strong></div>
+      <div class="kpi ${totalOwed > 0 ? 'warn' : ''}"><span>Total Creditors Owed</span><strong>${fmt(totalOwed)}</strong></div>
+      <div class="kpi ${overdueTotal > 0 ? 'exp' : ''}"><span>Overdue Balance</span><strong>${fmt(overdueTotal)}</strong></div>
+    `;
+
+    const supplierRows = Object.entries(bySupplier)
+      .sort((a, b) => b[1].bal - a[1].bal)
+      .map(([name, d]) => `<tr>
+        <td><strong>${name}</strong></td>
+        <td class="num">${fmt(d.total)}</td>
+        <td class="num pos">${fmt(d.paid)}</td>
+        <td class="num" style="font-weight:700; color:${d.bal > 0 ? 'var(--danger)' : 'var(--primary)'};">${fmt(d.bal)}</td>
+      </tr>`).join('');
+
+    document.getElementById('creditorsSummaryTable').innerHTML = supplierRows ||
+      '<tr><td colspan="4" style="text-align:center;color:#6b7280;">No suppliers recorded yet.</td></tr>';
+
+    const ledgerRows = purchases.map(p => {
+      const paid = getPurchasePaidTotal(p);
+      const bal = Math.max(0, p.total - paid);
+      let badge = '<span class="badge badge-paid">Paid</span>';
+      if (bal > 0.01) {
+        const isOverdue = p.dueDate && p.dueDate < today;
+        badge = paid > 0
+          ? `<span class="badge badge-partial">Partial</span>`
+          : `<span class="badge badge-unpaid">${isOverdue ? 'Overdue' : 'Unpaid'}</span>`;
+        if (p.dueDate) badge += `<div style="font-size:0.75rem;color:${isOverdue ? 'var(--danger)' : '#6b7280'};">Due: ${p.dueDate}</div>`;
+      }
+      const receiptBtn = p.receiptImage
+        ? `<button class="btn-view" onclick="openPurchaseReceiptModal(${p.id})">View Receipt</button>`
+        : `<span style="color:#9ca3af;font-size:0.8rem;">None</span>`;
+      const payBtn = bal > 0.01
+        ? `<button class="btn-pay" onclick="openPayModal(${p.id})">Pay</button> `
+        : '';
+
+      return `<tr>
+        <td>${p.date}</td>
+        <td><strong>${p.supplier}</strong>${p.invoice ? `<div style="font-size:0.8rem;color:#6b7280;">#${p.invoice}</div>` : ''}${p.notes ? `<div style="font-size:0.8rem;color:#4b5563;">${p.notes}</div>` : ''}</td>
+        <td class="num">${fmt(p.total)}</td>
+        <td class="num pos">${fmt(paid)}</td>
+        <td class="num" style="font-weight:700; color:${bal > 0 ? 'var(--danger)' : 'var(--primary)'};">${fmt(bal)}</td>
+        <td>${badge}</td>
+        <td>${receiptBtn}</td>
+        <td class="no-print" style="white-space:nowrap;">${payBtn}<button class="btn-danger" onclick="deletePurchase(${p.id})">Del</button></td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('purchasesLedgerTable').innerHTML = ledgerRows ||
+      '<tr><td colspan="8" style="text-align:center;color:#6b7280;">No purchases recorded yet.</td></tr>';
+  }
+
+  // DAILY ENTRY LOGIC
+  function checkVariance() {
+    const sales = parseFloat(document.getElementById('sales').value) || 0;
+    const cash = parseFloat(document.getElementById('cash').value) || 0;
+    const mpesa = parseFloat(document.getElementById('mpesa').value) || 0;
+    const credit = parseFloat(document.getElementById('credit').value) || 0;
+    const diff = (cash + mpesa + credit) - sales;
+    const box = document.getElementById('varianceBox');
+    if (Math.abs(diff) < 0.01) {
+      box.className = 'variance-box';
+      box.textContent = 'Reconciliation: Balanced (KES 0.00 difference)';
+    } else {
+      box.className = 'variance-box warn';
+      box.textContent = `Reconciliation Warning: Payments differ from POS Sales by ${fmt(diff)}`;
+    }
+  }
+
+  function saveEntry(e) {
+    e.preventDefault();
+    const stockCalc = calculateDailyStockLoss();
+    const entry = {
+      id: Date.now(),
+      date: document.getElementById('date').value,
+      sales: parseFloat(document.getElementById('sales').value) || 0,
+      cogs: parseFloat(document.getElementById('cogs').value) || 0,
+      cash: parseFloat(document.getElementById('cash').value) || 0,
+      mpesa: parseFloat(document.getElementById('mpesa').value) || 0,
+      credit: parseFloat(document.getElementById('credit').value) || 0,
+      openingStock: stockCalc.opening,
+      closingStock: stockCalc.closing,
+      transferIn: stockCalc.transferIn,
+      transferOut: stockCalc.transferOut,
+      stockLoss: stockCalc.loss,
+      opex: parseFloat(document.getElementById('opex').value) || 0,
+      opexCategory: document.getElementById('opexCategory').value,
+      writeoff: parseFloat(document.getElementById('writeoff').value) || 0,
+      debtorCollections: parseFloat(document.getElementById('debtorCollections').value) || 0,
+      supplierPayments: parseFloat(document.getElementById('supplierPayments').value) || 0,
+      equipmentPurchase: parseFloat(document.getElementById('equipmentPurchase').value) || 0,
+      loanReceived: parseFloat(document.getElementById('loanReceived').value) || 0,
+      loanRepayment: parseFloat(document.getElementById('loanRepayment').value) || 0,
+      drawings: parseFloat(document.getElementById('drawings').value) || 0,
+      notes: document.getElementById('notes').value.trim()
+    };
+    entries.push(entry);
+    entries.sort((a, b) => b.date.localeCompare(a.date));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    e.target.reset();
+    document.getElementById('date').value = today;
+    prefillOpeningStock();
+    checkVariance();
+    checkStockLoss();
+    renderRecent();
+  }
+
+  function deleteEntry(id) {
+    if (!confirm('Delete this daily entry?')) return;
+    entries = entries.filter(item => item.id !== id);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    renderRecent();
+  }
+
+  function getEffectiveStockLoss(e) {
+    if ((e.openingStock || 0) > 0 || (e.closingStock || 0) > 0) {
+      return e.stockLoss || 0;
+    }
+    return e.writeoff || 0;
+  }
+
+  function renderRecent() {
+    const tbody = document.getElementById('recentTable');
+    if (!entries.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#6b7280;">No entries recorded yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = entries.slice(0, 30).map(e => {
+      const loss = getEffectiveStockLoss(e);
+      const net = (e.sales || 0) - (e.cogs || 0) - (e.opex || 0) - loss;
+      const lossColor = loss > 0.01 ? 'var(--danger)' : (loss < -0.01 ? 'var(--warning)' : 'var(--muted)');
+      return `<tr>
+        <td>${e.date}</td>
+        <td class="num">${fmt(e.sales)}</td>
+        <td class="num">${fmt(e.cogs)}</td>
+        <td class="num">${fmt(e.opex)}</td>
+        <td class="num" style="font-weight:600; color:${lossColor};">${fmt(loss)}</td>
+        <td class="num" style="font-weight:600;">${fmt(net)}</td>
+        <td>${e.opexCategory && e.opexCategory !== 'None' ? `[${e.opexCategory}] ` : ''}${e.notes || ''}</td>
+        <td class="no-print"><button class="btn-danger" onclick="deleteEntry(${e.id})">Delete</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // CASH EVENTS HELPER (INCLUDES SPOUSE SETTLEMENTS)
+  function getAllCashEvents() {
+    const events = [];
+    entries.forEach(e => {
+      const cashIn = (e.cash || 0) + (e.mpesa || 0) + (e.debtorCollections || 0) + (e.loanReceived || 0);
+      const cashOut = (e.supplierPayments || 0) + (e.opex || 0) + (e.equipmentPurchase || 0) + (e.loanRepayment || 0) + (e.drawings || 0);
+      if (cashIn > 0 || cashOut > 0) {
+        events.push({
+          date: e.date,
+          sortId: e.id,
+          desc: e.notes || (e.opex > 0 ? `Daily POS & ${e.opexCategory}` : 'Daily POS Entry'),
+          cashIn, cashOut,
+          suppliers: e.supplierPayments || 0,
+          opex: e.opex || 0,
+          equipment: e.equipmentPurchase || 0,
+          loans: e.loanRepayment || 0,
+          drawings: e.drawings || 0,
+          purchaseId: null
+        });
+      }
+    });
+
+    purchases.forEach(p => {
+      (p.payments || []).forEach((pay, idx) => {
+        if (pay.amount > 0) {
+          events.push({
+            date: pay.date,
+            sortId: p.id + idx,
+            desc: `Supplier Payment: ${p.supplier}${p.invoice ? ' (#' + p.invoice + ')' : ''} — ${pay.note || ''}`,
+            cashIn: 0, cashOut: pay.amount,
+            suppliers: pay.amount, opex: 0, equipment: 0, loans: 0, drawings: 0,
+            purchaseId: p.receiptImage ? p.id : null
+          });
+        }
+      });
+    });
+
+    spouseSettlements.forEach(s => {
+      if (s.amount > 0) {
+        events.push({
+          date: s.date,
+          sortId: s.id,
+          desc: s.direction === 'received'
+            ? `Spouse Shop Settlement Received${s.notes ? ' — ' + s.notes : ''}`
+            : `Spouse Shop Settlement Paid${s.notes ? ' — ' + s.notes : ''}`,
+          cashIn: s.direction === 'received' ? s.amount : 0,
+          cashOut: s.direction === 'paid' ? s.amount : 0,
+          suppliers: s.direction === 'paid' ? s.amount : 0,
+          opex: 0, equipment: 0, loans: 0, drawings: 0,
+          purchaseId: null
+        });
+      }
+    });
+
+    return events.sort((a, b) => a.date.localeCompare(b.date) || a.sortId - b.sortId);
+  }
+
+  // CASH USAGE & RUNNING BALANCE
+  function saveGlobalOpeningAndRender() {
+    globalOpeningBalance = parseFloat(document.getElementById('globalOpeningBalance').value) || 0;
+    localStorage.setItem(GLOBAL_OPENING_KEY, globalOpeningBalance);
+    renderCashUsage();
+  }
+
+  function renderCashUsage() {
+    const monthFilter = document.getElementById('usageMonthFilter').value;
+    const events = getAllCashEvents();
+
+    let runningBal = globalOpeningBalance;
+    let periodOpening = globalOpeningBalance;
+    let totalIn = 0, totalOut = 0;
+    let usedSuppliers = 0, usedOpex = 0, usedEquipment = 0, usedLoans = 0, usedDrawings = 0;
+    const ledgerRows = [];
+
+    events.forEach(ev => {
+      const net = ev.cashIn - ev.cashOut;
+      if (monthFilter && ev.date < monthFilter) {
+        runningBal += net;
+        periodOpening = runningBal;
+        return;
+      }
+      if (monthFilter && !ev.date.startsWith(monthFilter)) return;
+
+      runningBal += net;
+      totalIn += ev.cashIn;
+      totalOut += ev.cashOut;
+      usedSuppliers += ev.suppliers;
+      usedOpex += ev.opex;
+      usedEquipment += ev.equipment;
+      usedLoans += ev.loans;
+      usedDrawings += ev.drawings;
+
+      const receiptBtn = ev.purchaseId
+        ? `<button class="btn-view" onclick="openPurchaseReceiptModal(${ev.purchaseId})">View</button>`
+        : `<span style="color:#9ca3af;font-size:0.8rem;">—</span>`;
+
+      ledgerRows.push(`<tr>
+        <td>${ev.date}</td>
+        <td>${ev.desc}</td>
+        <td class="num pos">${ev.cashIn > 0 ? fmt(ev.cashIn) : '—'}</td>
+        <td class="num neg">${ev.cashOut > 0 ? fmt(ev.cashOut) : '—'}</td>
+        <td class="num" style="font-weight:700; color:${runningBal < 0 ? 'var(--danger)' : 'var(--blue)'};">${fmt(runningBal)}</td>
+        <td>${receiptBtn}</td>
+      </tr>`);
+    });
+
+    const retainedCash = totalIn - totalOut;
+
+    document.getElementById('usageKPIs').innerHTML = `
+      <div class="kpi"><span>Opening Balance</span><strong>${fmt(periodOpening)}</strong></div>
+      <div class="kpi"><span>Total Cash Acquired</span><strong>${fmt(totalIn)}</strong></div>
+      <div class="kpi exp"><span>Total Cash Used</span><strong>${fmt(totalOut)}</strong></div>
+      <div class="kpi ${runningBal < 0 ? 'exp' : 'net'}"><span>Current Cash Balance</span><strong>${fmt(runningBal)}</strong></div>
+    `;
+
+    const categories = [
+      { name: 'Supplier / Stock, Creditors & Inter-Shop Paid', amount: usedSuppliers },
+      { name: 'Operating Expenses (Rent, Power, Salaries, etc.)', amount: usedOpex },
+      { name: 'Equipment / Fixed Asset Purchases', amount: usedEquipment },
+      { name: 'Loan Repayments', amount: usedLoans },
+      { name: "Owner's Drawings (Personal Use)", amount: usedDrawings },
+      { name: 'Net Cash Retained (Unspent from Period Inflows)', amount: Math.max(0, retainedCash) }
+    ];
+
+    document.getElementById('usageBreakdownTable').innerHTML = categories.map(c => {
+      const pct = totalIn > 0 ? ((c.amount / totalIn) * 100) : 0;
+      const barWidth = Math.min(100, Math.max(0, pct));
+      return `<tr>
+        <td>${c.name}</td>
+        <td class="num" style="font-weight:600;">${fmt(c.amount)}</td>
+        <td class="num">${pct.toFixed(1)}%</td>
+        <td><div class="bar-bg"><div class="bar-fill" style="width:${barWidth}%;"></div></div></td>
+      </tr>`;
+    }).join('');
+
+    const openingRow = `<tr style="background:#f3f4f6; font-weight:600;">
+      <td>Opening</td>
+      <td>Starting Cash + M-Pesa + Bank Balance</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num">${fmt(periodOpening)}</td>
+      <td>—</td>
+    </tr>`;
+
+    document.getElementById('runningBalanceTable').innerHTML = openingRow + (ledgerRows.length
+      ? ledgerRows.reverse().join('')
+      : '<tr><td colspan="6" style="text-align:center;color:#6b7280;">No cash transactions for this period.</td></tr>');
+  }
+
+  // MONTHLY & YEARLY P&L
+  function renderMonthly() {
+    const month = document.getElementById('reportMonth').value;
+    const filtered = entries.filter(e => e.date.startsWith(month));
+    let sales = 0, cogs = 0, opex = 0, totalStockLoss = 0;
+    const opexByCat = {};
+
+    filtered.forEach(e => {
+      sales += e.sales || 0;
+      cogs += e.cogs || 0;
+      opex += e.opex || 0;
+      totalStockLoss += getEffectiveStockLoss(e);
+      if (e.opex > 0) opexByCat[e.opexCategory] = (opexByCat[e.opexCategory] || 0) + e.opex;
+    });
+
+    const gross = sales - cogs;
+    const margin = sales > 0 ? ((gross / sales) * 100).toFixed(1) : '0.0';
+    const net = gross - opex - totalStockLoss;
+
+    document.getElementById('monthlyTitle').textContent = `Monthly Profit & Loss Statement (${month})`;
+    document.getElementById('monthlyKPIs').innerHTML = `
+      <div class="kpi"><span>Total Sales (TOT Base)</span><strong>${fmt(sales)}</strong></div>
+      <div class="kpi"><span>Gross Profit (${margin}%)</span><strong>${fmt(gross)}</strong></div>
+      <div class="kpi exp"><span>OPEX + Stock Loss</span><strong>${fmt(opex + totalStockLoss)}</strong></div>
+      <div class="kpi net"><span>Net Profit</span><strong>${fmt(net)}</strong></div>
+    `;
+
+    let catRows = Object.entries(opexByCat).map(([cat, amt]) =>
+      `<tr><td style="padding-left:24px;color:#4b5563;">• ${cat}</td><td class="num">${fmt(amt)}</td></tr>`
+    ).join('');
+
+    document.getElementById('monthlyPLTable').innerHTML = `
+      <tr><th>Revenue (POS Sales — Excludes Stock Transfers)</th><th class="num">${fmt(sales)}</th></tr>
+      <tr><td>Less: Cost of Goods Sold (COGS)</td><td class="num">(${fmt(cogs)})</td></tr>
+      <tr style="background:#f0fdf4;"><th>Gross Profit</th><th class="num">${fmt(gross)}</th></tr>
+      <tr><td>Less: Operating Expenses (Total)</td><td class="num">(${fmt(opex)})</td></tr>
+      ${catRows}
+      <tr><td>Less: Stock Losses & Write-offs</td><td class="num">(${fmt(totalStockLoss)})</td></tr>
+      <tr style="background:#e0f2fe; font-size:1.05rem;"><th>Net Profit</th><th class="num">${fmt(net)}</th></tr>
+    `;
+  }
+
+  function renderYearly() {
+    const year = document.getElementById('reportYear').value;
+    const months = ['01','02','03','04','05','06','07','08','09','10','11','12'];
+    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    let ySales = 0, yCogs = 0, yOpex = 0, yLoss = 0;
+
+    const rows = months.map((m, idx) => {
+      const prefix = `${year}-${m}`;
+      const list = entries.filter(e => e.date.startsWith(prefix));
+      const s = list.reduce((a, b) => a + (b.sales || 0), 0);
+      const c = list.reduce((a, b) => a + (b.cogs || 0), 0);
+      const o = list.reduce((a, b) => a + (b.opex || 0), 0);
+      const l = list.reduce((a, b) => a + getEffectiveStockLoss(b), 0);
+      const g = s - c, n = g - o - l;
+      ySales += s; yCogs += c; yOpex += o; yLoss += l;
+      return `<tr>
+        <td>${monthNames[idx]} ${year}</td>
+        <td class="num">${fmt(s)}</td>
+        <td class="num">${fmt(c)}</td>
+        <td class="num">${fmt(g)}</td>
+        <td class="num">${fmt(o)}</td>
+        <td class="num">${fmt(l)}</td>
+        <td class="num" style="font-weight:600;">${fmt(n)}</td>
+      </tr>`;
+    }).join('');
+
+    const yGross = ySales - yCogs, yNet = yGross - yOpex - yLoss;
+    document.getElementById('yearlyTitle').textContent = `Yearly P&L Breakdown (${year})`;
+    document.getElementById('yearlyKPIs').innerHTML = `
+      <div class="kpi"><span>Annual Sales (TOT Base)</span><strong>${fmt(ySales)}</strong></div>
+      <div class="kpi"><span>Annual Gross Profit</span><strong>${fmt(yGross)}</strong></div>
+      <div class="kpi exp"><span>Annual OPEX + Stock Loss</span><strong>${fmt(yOpex + yLoss)}</strong></div>
+      <div class="kpi net"><span>Annual Net Profit</span><strong>${fmt(yNet)}</strong></div>
+    `;
+
+    document.getElementById('yearlyTable').innerHTML = rows + `
+      <tr style="background:#f3f4f6; font-weight:700;">
+        <td>TOTAL ${year}</td>
+        <td class="num">${fmt(ySales)}</td>
+        <td class="num">${fmt(yCogs)}</td>
+        <td class="num">${fmt(yGross)}</td>
+        <td class="num">${fmt(yOpex)}</td>
+        <td class="num">${fmt(yLoss)}</td>
+        <td class="num">${fmt(yNet)}</td>
+      </tr>`;
+  }
+
+  // CASH FLOW STATEMENT
+  function getCFPeriodKey() {
+    const type = document.getElementById('cfPeriodType').value;
+    return type === 'month' ? document.getElementById('cfMonth').value : document.getElementById('cfYear').value;
+  }
+
+  function toggleCFPeriodInputs() {
+    const type = document.getElementById('cfPeriodType').value;
+    document.getElementById('cfMonthWrap').style.display = type === 'month' ? 'flex' : 'none';
+    document.getElementById('cfYearWrap').style.display = type === 'year' ? 'flex' : 'none';
+    loadOpeningCashAndRenderCF();
+  }
+
+  function loadOpeningCashAndRenderCF() {
+    const key = getCFPeriodKey();
+    document.getElementById('openingCash').value = openingBalances[key] ?? globalOpeningBalance;
+    renderCashFlow();
+  }
+
+  function saveOpeningCashAndRenderCF() {
+    const key = getCFPeriodKey();
+    openingBalances[key] = parseFloat(document.getElementById('openingCash').value) || 0;
+    localStorage.setItem(OPENING_KEY, JSON.stringify(openingBalances));
+    renderCashFlow();
+  }
+
+  function renderCashFlow() {
+    const key = getCFPeriodKey();
+    const openingCash = parseFloat(document.getElementById('openingCash').value) || 0;
+    const filtered = entries.filter(e => e.date.startsWith(key));
+
+    let cashSales = 0, mpesaSales = 0, debtorCollections = 0;
+    let supplierPayments = 0, opexPaid = 0, equipmentPurchase = 0;
+    let loanReceived = 0, loanRepayment = 0, drawings = 0;
+    let spouseIn = 0, spouseOut = 0;
+
+    filtered.forEach(e => {
+      cashSales += e.cash || 0;
+      mpesaSales += e.mpesa || 0;
+      debtorCollections += e.debtorCollections || 0;
+      supplierPayments += e.supplierPayments || 0;
+      opexPaid += e.opex || 0;
+      equipmentPurchase += e.equipmentPurchase || 0;
+      loanReceived += e.loanReceived || 0;
+      loanRepayment += e.loanRepayment || 0;
+      drawings += e.drawings || 0;
+    });
+
+    purchases.forEach(p => {
+      (p.payments || []).forEach(pay => {
+        if (pay.date && pay.date.startsWith(key)) supplierPayments += pay.amount || 0;
+      });
+    });
+
+    spouseSettlements.forEach(s => {
+      if (s.date && s.date.startsWith(key)) {
+        if (s.direction === 'received') spouseIn += s.amount || 0;
+        else spouseOut += s.amount || 0;
+      }
+    });
+
+    const netOperating = (cashSales + mpesaSales + debtorCollections + spouseIn) - (supplierPayments + spouseOut + opexPaid);
+    const netInvesting = -equipmentPurchase;
+    const netFinancing = loanReceived - loanRepayment - drawings;
+    const netCashChange = netOperating + netInvesting + netFinancing;
+    const closingCash = openingCash + netCashChange;
+
+    document.getElementById('cfTitle').textContent = `Statement of Cash Flows (${key})`;
+    document.getElementById('cfKPIs').innerHTML = `
+      <div class="kpi"><span>Opening Cash</span><strong>${fmt(openingCash)}</strong></div>
+      <div class="kpi ${netOperating < 0 ? 'exp' : ''}"><span>Net Operating Cash</span><strong>${fmt(netOperating)}</strong></div>
+      <div class="kpi warn"><span>Investing & Financing</span><strong>${fmt(netInvesting + netFinancing)}</strong></div>
+      <div class="kpi ${closingCash < 0 ? 'exp' : 'net'}"><span>Closing Cash Balance</span><strong>${fmt(closingCash)}</strong></div>
+    `;
+
+    document.getElementById('cfTable').innerHTML = `
+      <tr class="cf-section-row"><td colspan="2">1. Cash Flows from Operating Activities</td></tr>
+      <tr><td>Cash Sales Received</td><td class="num pos">${fmt(cashSales)}</td></tr>
+      <tr><td>M-Pesa Sales Received</td><td class="num pos">${fmt(mpesaSales)}</td></tr>
+      <tr><td>Debtor Collections (Credit Settled)</td><td class="num pos">${fmt(debtorCollections)}</td></tr>
+      <tr><td>Inter-Shop Settlements Received (From Spouse)</td><td class="num pos">${fmt(spouseIn)}</td></tr>
+      <tr><td>Less: Payments to Suppliers & Creditors</td><td class="num neg">${fmt(-supplierPayments)}</td></tr>
+      <tr><td>Less: Inter-Shop Settlements Paid (To Spouse)</td><td class="num neg">${fmt(-spouseOut)}</td></tr>
+      <tr><td>Less: Operating Expenses Paid</td><td class="num neg">${fmt(-opexPaid)}</td></tr>
+      <tr class="cf-subtotal"><td>Net Cash from Operating Activities</td><td class="num">${fmt(netOperating)}</td></tr>
+
+      <tr class="cf-section-row"><td colspan="2">2. Cash Flows from Investing Activities</td></tr>
+      <tr><td>Purchase of Equipment / Fixed Assets</td><td class="num neg">${fmt(-equipmentPurchase)}</td></tr>
+      <tr class="cf-subtotal"><td>Net Cash from Investing Activities</td><td class="num">${fmt(netInvesting)}</td></tr>
+
+      <tr class="cf-section-row"><td colspan="2">3. Cash Flows from Financing Activities</td></tr>
+      <tr><td>Loans / New Owner Capital Received</td><td class="num pos">${fmt(loanReceived)}</td></tr>
+      <tr><td>Less: Loan Repayments</td><td class="num neg">${fmt(-loanRepayment)}</td></tr>
+      <tr><td>Less: Owner's Drawings</td><td class="num neg">${fmt(-drawings)}</td></tr>
+      <tr class="cf-subtotal"><td>Net Cash from Financing Activities</td><td class="num">${fmt(netFinancing)}</td></tr>
+
+      <tr class="cf-section-row"><td colspan="2">4. Cash Position Summary</td></tr>
+      <tr><td>Net Increase / (Decrease) in Cash</td><td class="num"><strong>${fmt(netCashChange)}</strong></td></tr>
+      <tr><td>Opening Cash Balance</td><td class="num">${fmt(openingCash)}</td></tr>
+      <tr class="cf-total"><td>Closing Cash Balance (Cash + M-Pesa + Bank)</td><td class="num">${fmt(closingCash)}</td></tr>
+    `;
+  }
+
+  // EXPORTS & BACKUPS
+  function exportCSV() {
+    const headers = [
+      'Date','Sales','COGS','CashSales','MPesaSales','CreditSales',
+      'OpeningStock','ClosingStock','TransferIn','TransferOut','StockLoss',
+      'OPEX','Category','WriteOff','DebtorCollections','QuickSupplierPayments',
+      'EquipmentPurchase','LoanReceived','LoanRepayment','Drawings','Notes'
+    ];
+    const csvRows = [headers.join(',')];
+    entries.forEach(e => {
+      csvRows.push([
+        e.date, e.sales || 0, e.cogs || 0, e.cash || 0, e.mpesa || 0, e.credit || 0,
+        e.openingStock || 0, e.closingStock || 0, e.transferIn || 0, e.transferOut || 0, getEffectiveStockLoss(e),
+        e.opex || 0, `"${e.opexCategory || 'None'}"`, e.writeoff || 0,
+        e.debtorCollections || 0, e.supplierPayments || 0, e.equipmentPurchase || 0,
+        e.loanReceived || 0, e.loanRepayment || 0, e.drawings || 0,
+        `"${(e.notes || '').replace(/"/g, '""')}"`
+      ].join(','));
+    });
+    downloadFile(csvRows.join('\n'), `${getFileSlug()}-daily-${today}.csv`, 'text/csv');
+  }
+
+  function exportPurchasesCSV() {
+    const headers = ['Date','Supplier','InvoiceNo','Total','Paid','Balance','DueDate','HasReceipt','Notes'];
+    const csvRows = [headers.join(',')];
+    purchases.forEach(p => {
+      const paid = getPurchasePaidTotal(p);
+      csvRows.push([
+        p.date, `"${p.supplier.replace(/"/g, '""')}"`, `"${(p.invoice || '').replace(/"/g, '""')}"`,
+        p.total, paid, Math.max(0, p.total - paid), p.dueDate || '',
+        p.receiptImage ? 'Yes' : 'No', `"${(p.notes || '').replace(/"/g, '""')}"`
+      ].join(','));
+    });
+    downloadFile(csvRows.join('\n'), `${getFileSlug()}-purchases-creditors-${today}.csv`, 'text/csv');
+  }
+
+  function downloadBackup() {
+    const payload = { shopName, entries, purchases, spouseSettlements, openingBalances, globalOpeningBalance };
+    downloadFile(JSON.stringify(payload, null, 2), `${getFileSlug()}-backup-${today}.json`, 'application/json');
+  }
+
+  function downloadFile(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }
+
+  function restoreBackup(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (Array.isArray(data)) {
+          entries = data;
+        } else if (data && Array.isArray(data.entries)) {
+          entries = data.entries;
+          purchases = data.purchases || [];
+          spouseSettlements = data.spouseSettlements || [];
+          openingBalances = data.openingBalances || {};
+          globalOpeningBalance = data.globalOpeningBalance || 0;
+          if (data.shopName) {
+            shopName = data.shopName;
+            localStorage.setItem(SHOP_NAME_KEY, shopName);
+            applyShopName();
+          }
+          localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+          localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
+          localStorage.setItem(OPENING_KEY, JSON.stringify(openingBalances));
+          localStorage.setItem(GLOBAL_OPENING_KEY, globalOpeningBalance);
+          document.getElementById('globalOpeningBalance').value = globalOpeningBalance;
+        } else {
+          throw new Error('Invalid format');
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        prefillOpeningStock();
+        checkStockLoss();
+        renderRecent();
+        renderPurchases();
+        renderTransfers();
+        alert('Backup restored successfully!');
+      } catch {
+        alert('Invalid backup file.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  applyShopName();
+  prefillOpeningStock();
+  checkStockLoss();
+  renderRecent();
+</script>
+</body>
+</html>
