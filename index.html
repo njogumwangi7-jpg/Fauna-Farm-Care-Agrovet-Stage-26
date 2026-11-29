@@ -99,6 +99,9 @@
       .card { box-shadow: none; border: 1px solid #ddd; }
     }
   </style>
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 <div class="container">
@@ -106,6 +109,7 @@
     <div class="brand-wrap">
       <h1 id="shopHeaderTitle">🌿 Fauna Farm Care Agrovet Stage 26</h1>
       <button class="btn-edit-name no-print" onclick="editShopName()">Edit Name</button>
+      <span id="syncStatus" class="no-print" style="font-size:0.8rem; font-weight:600; padding:4px 10px; border-radius:99px; background:#e5e7eb; color:#374151;">Connecting...</span>
     </div>
     <div class="backup-controls">
       <button class="btn-outline" onclick="exportCSV()">Export Daily CSV</button>
@@ -625,6 +629,104 @@
   const SHOP_NAME_KEY = 'agrovet_shop_name_v1';
   const DEFAULT_SHOP_NAME = 'Fauna Farm Care Agrovet Stage 26';
 
+  // --- FIREBASE CONFIG (Replace placeholders from Firebase Console) ---
+  const firebaseConfig = {
+    apiKey: "PASTE_YOUR_API_KEY_HERE",
+    authDomain: "fauna-agrovet-accounts.firebaseapp.com",
+    projectId: "fauna-agrovet-accounts",
+    storageBucket: "fauna-agrovet-accounts.firebasestorage.app",
+    messagingSenderId: "PASTE_YOUR_SENDER_ID_HERE",
+    appId: "PASTE_YOUR_APP_ID_HERE"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  function setSyncStatus(text, color = '#166534', bg = '#dcfce7') {
+    const el = document.getElementById('syncStatus');
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = color;
+    el.style.background = bg;
+  }
+
+  async function cloudSave(collectionName, docId, data) {
+    setSyncStatus('Saving...', '#92400e', '#fef3c7');
+    try {
+      await db.collection(collectionName).doc(String(docId)).set(data);
+      setSyncStatus('☁️ Synced');
+    } catch (err) {
+      console.error('Firebase save error:', err);
+      setSyncStatus('⚠️ Sync Error', '#991b1b', '#fee2e2');
+    }
+  }
+
+  async function cloudDelete(collectionName, docId) {
+    setSyncStatus('Deleting...', '#92400e', '#fef3c7');
+    try {
+      await db.collection(collectionName).doc(String(docId)).delete();
+      setSyncStatus('☁️ Synced');
+    } catch (err) {
+      console.error('Firebase delete error:', err);
+      setSyncStatus('⚠️ Sync Error', '#991b1b', '#fee2e2');
+    }
+  }
+
+  function cloudSaveSettings() {
+    cloudSave('settings', 'main', {
+      shopName,
+      openingBalances,
+      globalOpeningBalance
+    });
+  }
+
+  async function loadFromFirebase() {
+    setSyncStatus('Loading...', '#92400e', '#fef3c7');
+    try {
+      const [settingsDoc, entriesSnap, purchasesSnap, settlementsSnap] = await Promise.all([
+        db.collection('settings').doc('main').get(),
+        db.collection('entries').get(),
+        db.collection('purchases').get(),
+        db.collection('spouseSettlements').get()
+      ]);
+
+      if (settingsDoc.exists) {
+        const s = settingsDoc.data();
+        if (s.shopName) shopName = s.shopName;
+        if (s.openingBalances) openingBalances = s.openingBalances;
+        if (s.globalOpeningBalance !== undefined) globalOpeningBalance = s.globalOpeningBalance;
+        localStorage.setItem(SHOP_NAME_KEY, shopName);
+        localStorage.setItem(OPENING_KEY, JSON.stringify(openingBalances));
+        localStorage.setItem(GLOBAL_OPENING_KEY, globalOpeningBalance);
+        document.getElementById('globalOpeningBalance').value = globalOpeningBalance;
+        applyShopName();
+      }
+
+      if (!entriesSnap.empty) {
+        entries = entriesSnap.docs.map(d => d.data()).sort((a, b) => b.date.localeCompare(a.date));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+      }
+      if (!purchasesSnap.empty) {
+        purchases = purchasesSnap.docs.map(d => d.data()).sort((a, b) => b.date.localeCompare(a.date));
+        localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+      }
+      if (!settlementsSnap.empty) {
+        spouseSettlements = settlementsSnap.docs.map(d => d.data()).sort((a, b) => b.date.localeCompare(a.date));
+        localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
+      }
+
+      prefillOpeningStock();
+      checkStockLoss();
+      renderRecent();
+      renderPurchases();
+      renderTransfers();
+      setSyncStatus('☁️ Synced');
+    } catch (err) {
+      console.error('Firebase load error:', err);
+      setSyncStatus('⚠️ Offline (Local)', '#991b1b', '#fee2e2');
+    }
+  }
+
   let entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
   let purchases = JSON.parse(localStorage.getItem(PURCHASES_KEY)) || [];
   let spouseSettlements = JSON.parse(localStorage.getItem(SETTLEMENTS_KEY)) || [];
@@ -653,6 +755,7 @@
     if (updated && updated.trim()) {
       shopName = updated.trim();
       localStorage.setItem(SHOP_NAME_KEY, shopName);
+      cloudSaveSettings();
       applyShopName();
     }
   }
@@ -748,6 +851,7 @@
     spouseSettlements.push(settlement);
     spouseSettlements.sort((a, b) => b.date.localeCompare(a.date));
     localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
+    cloudSave('spouseSettlements', settlement.id, settlement);
     e.target.reset();
     document.getElementById('sDate').value = today;
     renderTransfers();
@@ -757,6 +861,7 @@
     if (!confirm('Delete this settlement record?')) return;
     spouseSettlements = spouseSettlements.filter(s => s.id !== id);
     localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
+    cloudDelete('spouseSettlements', id);
     renderTransfers();
   }
 
@@ -934,6 +1039,7 @@
       alert('Browser storage is full! Click "Backup JSON" and remove older receipt images.');
       return;
     }
+    cloudSave('purchases', purchase.id, purchase);
     e.target.reset();
     clearPurchaseReceipt();
     document.getElementById('pDate').value = today;
@@ -944,6 +1050,7 @@
     if (!confirm('Delete this purchase and its linked receipt/payments?')) return;
     purchases = purchases.filter(p => p.id !== id);
     localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+    cloudDelete('purchases', id);
     renderPurchases();
   }
 
@@ -982,6 +1089,7 @@
       note: document.getElementById('payNote').value.trim() || 'Creditor settlement'
     });
     localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+    cloudSave('purchases', p.id, p);
     closePayModal();
     renderPurchases();
   }
@@ -1108,6 +1216,7 @@
     entries.push(entry);
     entries.sort((a, b) => b.date.localeCompare(a.date));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    cloudSave('entries', entry.id, entry);
     e.target.reset();
     document.getElementById('date').value = today;
     prefillOpeningStock();
@@ -1120,6 +1229,7 @@
     if (!confirm('Delete this daily entry?')) return;
     entries = entries.filter(item => item.id !== id);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    cloudDelete('entries', id);
     renderRecent();
   }
 
@@ -1214,6 +1324,7 @@
   function saveGlobalOpeningAndRender() {
     globalOpeningBalance = parseFloat(document.getElementById('globalOpeningBalance').value) || 0;
     localStorage.setItem(GLOBAL_OPENING_KEY, globalOpeningBalance);
+    cloudSaveSettings();
     renderCashUsage();
   }
 
@@ -1414,6 +1525,7 @@
     const key = getCFPeriodKey();
     openingBalances[key] = parseFloat(document.getElementById('openingCash').value) || 0;
     localStorage.setItem(OPENING_KEY, JSON.stringify(openingBalances));
+    cloudSaveSettings();
     renderCashFlow();
   }
 
@@ -1572,12 +1684,19 @@
           throw new Error('Invalid format');
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+
+        // Push restored data to Firebase
+        cloudSaveSettings();
+        entries.forEach(item => cloudSave('entries', item.id, item));
+        purchases.forEach(item => cloudSave('purchases', item.id, item));
+        spouseSettlements.forEach(item => cloudSave('spouseSettlements', item.id, item));
+
         prefillOpeningStock();
         checkStockLoss();
         renderRecent();
         renderPurchases();
         renderTransfers();
-        alert('Backup restored successfully!');
+        alert('Backup restored and synced to Firebase!');
       } catch {
         alert('Invalid backup file.');
       }
@@ -1589,6 +1708,7 @@
   prefillOpeningStock();
   checkStockLoss();
   renderRecent();
+  loadFromFirebase();
 </script>
 </body>
 </html>
