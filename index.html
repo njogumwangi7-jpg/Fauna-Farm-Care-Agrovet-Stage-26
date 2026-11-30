@@ -20,12 +20,12 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
     .container { max-width: 1180px; margin: 0 auto; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
     .brand-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     header h1 { margin: 0; color: var(--primary); font-size: 1.5rem; }
     .btn-edit-name { background: #fff; border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; }
     .btn-edit-name:hover { background: #f9fafb; color: var(--text); }
-    .backup-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .backup-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     button { cursor: pointer; border: none; border-radius: 6px; padding: 9px 14px; font-weight: 600; font-size: 0.9rem; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-light); }
@@ -34,6 +34,17 @@
     .btn-danger { background: var(--danger); color: #fff; padding: 5px 10px; font-size: 0.8rem; }
     .btn-view { background: var(--blue); color: #fff; padding: 5px 10px; font-size: 0.8rem; }
     .btn-pay { background: var(--primary); color: #fff; padding: 5px 10px; font-size: 0.8rem; }
+
+    .sync-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px;
+      font-size: 0.88rem;
+    }
+    .sync-status { font-weight: 700; padding: 4px 10px; border-radius: 99px; background: #fef3c7; color: #92400e; }
+    .sync-status.online { background: #dcfce7; color: #166534; }
+    .sync-status.error { background: #fee2e2; color: #991b1b; }
+    .auth-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .auth-inline input { padding: 6px 10px; font-size: 0.85rem; }
 
     .tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; flex-wrap: wrap; }
     .tab-btn { background: transparent; color: var(--muted); padding: 8px 14px; border-radius: 6px; }
@@ -86,7 +97,6 @@
     .bar-bg { background: #e5e7eb; border-radius: 99px; height: 10px; width: 100%; overflow: hidden; }
     .bar-fill { background: var(--primary); height: 100%; border-radius: 99px; }
 
-    /* Modal */
     .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 1000; justify-content: center; align-items: center; padding: 20px; }
     .modal-backdrop.open { display: flex; }
     .modal-content { background: #fff; border-radius: 10px; max-width: 700px; width: 100%; padding: 20px; max-height: 90vh; overflow-y: auto; }
@@ -94,14 +104,11 @@
     .modal-content img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); }
 
     @media print {
-      .tabs, .backup-controls, .no-print { display: none !important; }
+      .tabs, .backup-controls, .sync-bar, .no-print { display: none !important; }
       body { background: #fff; padding: 0; }
       .card { box-shadow: none; border: 1px solid #ddd; }
     }
   </style>
-  <!-- Firebase Compat SDKs -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 <div class="container">
@@ -109,7 +116,6 @@
     <div class="brand-wrap">
       <h1 id="shopHeaderTitle">🌿 Fauna Farm Care Agrovet Stage 26</h1>
       <button class="btn-edit-name no-print" onclick="editShopName()">Edit Name</button>
-      <span id="syncStatus" class="no-print" style="font-size:0.8rem; font-weight:600; padding:4px 10px; border-radius:99px; background:#e5e7eb; color:#374151;">Connecting...</span>
     </div>
     <div class="backup-controls">
       <button class="btn-outline" onclick="exportCSV()">Export Daily CSV</button>
@@ -119,6 +125,22 @@
       <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreBackup(event)" />
     </div>
   </header>
+
+  <div class="sync-bar no-print">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <span id="cloudStatusBadge" class="sync-status">⚠️ Offline (Local)</span>
+      <span id="authUserLabel" style="color:var(--muted);">Sign in to sync with Firestore</span>
+    </div>
+    <form id="loginForm" class="auth-inline" onsubmit="handleEmailLogin(event)">
+      <input type="email" id="authEmail" placeholder="Email" required />
+      <input type="password" id="authPassword" placeholder="Password" required />
+      <button type="submit" class="btn-primary" style="padding:7px 12px; font-size:0.85rem;">Sign In</button>
+    </form>
+    <div id="loggedInActions" class="auth-inline" style="display:none;">
+      <button type="button" class="btn-outline" onclick="syncAllToFirestore()" style="padding:7px 12px; font-size:0.85rem;">Sync Now</button>
+      <button type="button" class="btn-outline" onclick="handleLogout()" style="padding:7px 12px; font-size:0.85rem;">Sign Out</button>
+    </div>
+  </div>
 
   <div class="tabs">
     <button class="tab-btn active" onclick="switchTab('daily', this)">Daily Entry</button>
@@ -620,7 +642,26 @@
   </div>
 </div>
 
-<script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+  import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyD58ZgcfPiTFGmF4zpSsjfoLDq6GOdDsOE",
+    authDomain: "fauna-agrovet-accounts.firebaseapp.com",
+    projectId: "fauna-agrovet-accounts",
+    storageBucket: "fauna-agrovet-accounts.firebasestorage.app",
+    messagingSenderId: "379176330455",
+    appId: "1:379176330455:web:d6081bbf19802f8109fc92",
+    measurementId: "G-L7LV115C9D"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const FIRESTORE_DOC_PATH = ["agrovet_accounts", "fauna_stage_26"];
+
   const STORAGE_KEY = 'agrovet_accounting_v1';
   const PURCHASES_KEY = 'agrovet_purchases_v1';
   const SETTLEMENTS_KEY = 'agrovet_spouse_settlements_v1';
@@ -629,104 +670,6 @@
   const SHOP_NAME_KEY = 'agrovet_shop_name_v1';
   const DEFAULT_SHOP_NAME = 'Fauna Farm Care Agrovet Stage 26';
 
-  // --- FIREBASE CONFIG (Replace placeholders from Firebase Console) ---
-  const firebaseConfig = {
-    apiKey: "PASTE_YOUR_API_KEY_HERE",
-    authDomain: "fauna-agrovet-accounts.firebaseapp.com",
-    projectId: "fauna-agrovet-accounts",
-    storageBucket: "fauna-agrovet-accounts.firebasestorage.app",
-    messagingSenderId: "PASTE_YOUR_SENDER_ID_HERE",
-    appId: "PASTE_YOUR_APP_ID_HERE"
-  };
-
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.firestore();
-
-  function setSyncStatus(text, color = '#166534', bg = '#dcfce7') {
-    const el = document.getElementById('syncStatus');
-    if (!el) return;
-    el.textContent = text;
-    el.style.color = color;
-    el.style.background = bg;
-  }
-
-  async function cloudSave(collectionName, docId, data) {
-    setSyncStatus('Saving...', '#92400e', '#fef3c7');
-    try {
-      await db.collection(collectionName).doc(String(docId)).set(data);
-      setSyncStatus('☁️ Synced');
-    } catch (err) {
-      console.error('Firebase save error:', err);
-      setSyncStatus('⚠️ Sync Error', '#991b1b', '#fee2e2');
-    }
-  }
-
-  async function cloudDelete(collectionName, docId) {
-    setSyncStatus('Deleting...', '#92400e', '#fef3c7');
-    try {
-      await db.collection(collectionName).doc(String(docId)).delete();
-      setSyncStatus('☁️ Synced');
-    } catch (err) {
-      console.error('Firebase delete error:', err);
-      setSyncStatus('⚠️ Sync Error', '#991b1b', '#fee2e2');
-    }
-  }
-
-  function cloudSaveSettings() {
-    cloudSave('settings', 'main', {
-      shopName,
-      openingBalances,
-      globalOpeningBalance
-    });
-  }
-
-  async function loadFromFirebase() {
-    setSyncStatus('Loading...', '#92400e', '#fef3c7');
-    try {
-      const [settingsDoc, entriesSnap, purchasesSnap, settlementsSnap] = await Promise.all([
-        db.collection('settings').doc('main').get(),
-        db.collection('entries').get(),
-        db.collection('purchases').get(),
-        db.collection('spouseSettlements').get()
-      ]);
-
-      if (settingsDoc.exists) {
-        const s = settingsDoc.data();
-        if (s.shopName) shopName = s.shopName;
-        if (s.openingBalances) openingBalances = s.openingBalances;
-        if (s.globalOpeningBalance !== undefined) globalOpeningBalance = s.globalOpeningBalance;
-        localStorage.setItem(SHOP_NAME_KEY, shopName);
-        localStorage.setItem(OPENING_KEY, JSON.stringify(openingBalances));
-        localStorage.setItem(GLOBAL_OPENING_KEY, globalOpeningBalance);
-        document.getElementById('globalOpeningBalance').value = globalOpeningBalance;
-        applyShopName();
-      }
-
-      if (!entriesSnap.empty) {
-        entries = entriesSnap.docs.map(d => d.data()).sort((a, b) => b.date.localeCompare(a.date));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-      }
-      if (!purchasesSnap.empty) {
-        purchases = purchasesSnap.docs.map(d => d.data()).sort((a, b) => b.date.localeCompare(a.date));
-        localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
-      }
-      if (!settlementsSnap.empty) {
-        spouseSettlements = settlementsSnap.docs.map(d => d.data()).sort((a, b) => b.date.localeCompare(a.date));
-        localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
-      }
-
-      prefillOpeningStock();
-      checkStockLoss();
-      renderRecent();
-      renderPurchases();
-      renderTransfers();
-      setSyncStatus('☁️ Synced');
-    } catch (err) {
-      console.error('Firebase load error:', err);
-      setSyncStatus('⚠️ Offline (Local)', '#991b1b', '#fee2e2');
-    }
-  }
-
   let entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
   let purchases = JSON.parse(localStorage.getItem(PURCHASES_KEY)) || [];
   let spouseSettlements = JSON.parse(localStorage.getItem(SETTLEMENTS_KEY)) || [];
@@ -734,6 +677,9 @@
   let globalOpeningBalance = parseFloat(localStorage.getItem(GLOBAL_OPENING_KEY)) || 0;
   let shopName = localStorage.getItem(SHOP_NAME_KEY) || DEFAULT_SHOP_NAME;
   let currentPurchaseReceipt = '';
+  let currentUser = null;
+  let unsubscribeFirestore = null;
+  let isApplyingRemoteSnapshot = false;
 
   const today = new Date().toISOString().split('T')[0];
   document.getElementById('date').value = today;
@@ -745,20 +691,172 @@
   document.getElementById('cfYear').value = today.slice(0, 4);
   document.getElementById('globalOpeningBalance').value = globalOpeningBalance;
 
+  function setSyncBadge(mode, text) {
+    const badge = document.getElementById('cloudStatusBadge');
+    badge.className = 'sync-status' + (mode ? ' ' + mode : '');
+    badge.textContent = text;
+  }
+
+  function writeLocalCache() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+    localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
+    localStorage.setItem(OPENING_KEY, JSON.stringify(openingBalances));
+    localStorage.setItem(GLOBAL_OPENING_KEY, String(globalOpeningBalance));
+    localStorage.setItem(SHOP_NAME_KEY, shopName);
+  }
+
+  function refreshActiveViews() {
+    applyShopName();
+    prefillOpeningStock();
+    checkVariance();
+    checkStockLoss();
+    renderRecent();
+    renderPurchases();
+    renderTransfers();
+    renderCashUsage();
+    renderMonthly();
+    renderYearly();
+    loadOpeningCashAndRenderCF();
+  }
+
+  async function persistAllData() {
+    writeLocalCache();
+    if (!currentUser || isApplyingRemoteSnapshot) return;
+    try {
+      setSyncBadge('online', '☁️ Saving to Firestore...');
+      const docRef = doc(db, ...FIRESTORE_DOC_PATH);
+      await setDoc(docRef, {
+        shopName,
+        entries,
+        purchases,
+        spouseSettlements,
+        openingBalances,
+        globalOpeningBalance,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser.email
+      }, { merge: true });
+      setSyncBadge('online', '☁️ Firestore Synced');
+    } catch (err) {
+      console.error('Firestore write error:', err);
+      setSyncBadge('error', '⚠️ Firestore Error');
+    }
+  }
+
+  window.syncAllToFirestore = async function() {
+    if (!currentUser) {
+      alert('Please sign in first to sync with Firestore.');
+      return;
+    }
+    const docRef = doc(db, ...FIRESTORE_DOC_PATH);
+    const snap = await getDoc(docRef);
+    const hasLocalData = entries.length || purchases.length || spouseSettlements.length || globalOpeningBalance !== 0;
+    if (!snap.exists() && hasLocalData) {
+      await persistAllData();
+      alert('Local data uploaded to Firestore!');
+    } else if (snap.exists() && !hasLocalData) {
+      applyRemoteData(snap.data());
+      alert('Cloud data downloaded from Firestore!');
+    } else {
+      await persistAllData();
+      alert('Synced with Firestore!');
+    }
+  };
+
+  function applyRemoteData(data) {
+    if (!data) return;
+    isApplyingRemoteSnapshot = true;
+    shopName = data.shopName || DEFAULT_SHOP_NAME;
+    entries = Array.isArray(data.entries) ? data.entries : [];
+    purchases = Array.isArray(data.purchases) ? data.purchases : [];
+    spouseSettlements = Array.isArray(data.spouseSettlements) ? data.spouseSettlements : [];
+    openingBalances = data.openingBalances && typeof data.openingBalances === 'object' ? data.openingBalances : {};
+    globalOpeningBalance = typeof data.globalOpeningBalance === 'number' ? data.globalOpeningBalance : (parseFloat(data.globalOpeningBalance) || 0);
+    document.getElementById('globalOpeningBalance').value = globalOpeningBalance;
+    writeLocalCache();
+    refreshActiveViews();
+    isApplyingRemoteSnapshot = false;
+  }
+
+  window.handleEmailLogin = async function(e) {
+    e.preventDefault();
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    try {
+      setSyncBadge('', '⏳ Signing in...');
+      await signInWithEmailAndPassword(auth, email, password);
+      document.getElementById('authPassword').value = '';
+    } catch (err) {
+      setSyncBadge('error', '⚠️ Login Failed');
+      alert('Sign-in failed: ' + err.message);
+    }
+  };
+
+  window.handleLogout = async function() {
+    if (unsubscribeFirestore) {
+      unsubscribeFirestore();
+      unsubscribeFirestore = null;
+    }
+    await signOut(auth);
+  };
+
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
+    const loginForm = document.getElementById('loginForm');
+    const loggedInActions = document.getElementById('loggedInActions');
+    const userLabel = document.getElementById('authUserLabel');
+
+    if (unsubscribeFirestore) {
+      unsubscribeFirestore();
+      unsubscribeFirestore = null;
+    }
+
+    if (user) {
+      loginForm.style.display = 'none';
+      loggedInActions.style.display = 'flex';
+      userLabel.textContent = `Signed in as ${user.email}`;
+      setSyncBadge('online', '☁️ Connecting Firestore...');
+
+      const docRef = doc(db, ...FIRESTORE_DOC_PATH);
+      const initialSnap = await getDoc(docRef);
+      const hasLocalData = entries.length > 0 || purchases.length > 0 || spouseSettlements.length > 0 || globalOpeningBalance !== 0;
+
+      if (!initialSnap.exists() && hasLocalData) {
+        await persistAllData();
+      } else if (initialSnap.exists()) {
+        applyRemoteData(initialSnap.data());
+      }
+
+      unsubscribeFirestore = onSnapshot(docRef, (snap) => {
+        if (snap.exists() && !snap.metadata.hasPendingWrites) {
+          applyRemoteData(snap.data());
+        }
+        setSyncBadge('online', '☁️ Firestore Synced');
+      }, (err) => {
+        console.error('Firestore listener error:', err);
+        setSyncBadge('error', '⚠️ Firestore Permission/Sync Error');
+      });
+    } else {
+      loginForm.style.display = 'flex';
+      loggedInActions.style.display = 'none';
+      userLabel.textContent = 'Sign in to sync with Firestore';
+      setSyncBadge('', '⚠️ Offline (Local)');
+    }
+  });
+
   function applyShopName() {
     document.title = shopName;
     document.getElementById('shopHeaderTitle').textContent = '🌿 ' + shopName;
   }
 
-  function editShopName() {
+  window.editShopName = function() {
     const updated = prompt('Enter your Agrovet name:', shopName);
     if (updated && updated.trim()) {
       shopName = updated.trim();
-      localStorage.setItem(SHOP_NAME_KEY, shopName);
-      cloudSaveSettings();
       applyShopName();
+      persistAllData();
     }
-  }
+  };
 
   function getFileSlug() {
     return shopName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agrovet';
@@ -770,7 +868,7 @@
     return val < 0 ? `-KES ${abs}` : `KES ${abs}`;
   };
 
-  function switchTab(id, btn) {
+  window.switchTab = function(id, btn) {
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.getElementById(id).classList.add('active');
@@ -782,9 +880,8 @@
     if (id === 'monthly') renderMonthly();
     if (id === 'yearly') renderYearly();
     if (id === 'cashflow') loadOpeningCashAndRenderCF();
-  }
+  };
 
-  // DAILY STOCK LOSS CALCULATION (INCLUDES TRANSFERS IN & OUT)
   function getLoggedPurchasesForDate(dateStr) {
     return purchases
       .filter(p => p.date === dateStr)
@@ -813,7 +910,7 @@
     return { opening, closing, transferIn, transferOut, totalPurchases, tabPurchases, expectedClosing, loss };
   }
 
-  function checkStockLoss() {
+  window.checkStockLoss = function() {
     const { opening, closing, tabPurchases, expectedClosing, loss } = calculateDailyStockLoss();
     const writeoff = parseFloat(document.getElementById('writeoff').value) || 0;
     document.getElementById('todayPurchasesDisplay').value = fmt(tabPurchases);
@@ -836,10 +933,9 @@
       box.className = 'variance-box';
       box.textContent = `Stock Balanced: KES 0.00 loss (Expected Closing: ${fmt(expectedClosing)})`;
     }
-  }
+  };
 
-  // SPOUSE SETTLEMENTS & TRANSFERS LEDGER
-  function saveSettlement(e) {
+  window.saveSettlement = function(e) {
     e.preventDefault();
     const settlement = {
       id: Date.now(),
@@ -850,20 +946,18 @@
     };
     spouseSettlements.push(settlement);
     spouseSettlements.sort((a, b) => b.date.localeCompare(a.date));
-    localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
-    cloudSave('spouseSettlements', settlement.id, settlement);
+    persistAllData();
     e.target.reset();
     document.getElementById('sDate').value = today;
     renderTransfers();
-  }
+  };
 
-  function deleteSettlement(id) {
+  window.deleteSettlement = function(id) {
     if (!confirm('Delete this settlement record?')) return;
     spouseSettlements = spouseSettlements.filter(s => s.id !== id);
-    localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
-    cloudDelete('spouseSettlements', id);
+    persistAllData();
     renderTransfers();
-  }
+  };
 
   function renderTransfers() {
     const events = [];
@@ -954,8 +1048,7 @@
       : '<tr><td colspan="7" style="text-align:center;color:#6b7280;">No inter-shop transfers or settlements recorded yet.</td></tr>';
   }
 
-  // PURCHASE RECEIPT COMPRESSION
-  function handlePurchaseReceipt(event) {
+  window.handlePurchaseReceipt = function(event) {
     const file = event.target.files[0];
     if (!file) return;
     const reader = new FileReader();
@@ -982,15 +1075,15 @@
       img.src = e.target.result;
     };
     reader.readAsDataURL(file);
-  }
+  };
 
-  function clearPurchaseReceipt() {
+  window.clearPurchaseReceipt = function() {
     currentPurchaseReceipt = '';
     document.getElementById('pReceiptFile').value = '';
     document.getElementById('pReceiptPreviewWrap').style.display = 'none';
-  }
+  };
 
-  function openPurchaseReceiptModal(id) {
+  window.openPurchaseReceiptModal = function(id) {
     const p = purchases.find(item => item.id === id);
     if (!p || !p.receiptImage) return;
     document.getElementById('modalTitle').textContent = `${p.supplier} (${p.invoice || p.date})`;
@@ -998,18 +1091,17 @@
     document.getElementById('modalDownload').href = p.receiptImage;
     document.getElementById('modalDownload').download = `receipt-${p.supplier.replace(/\s+/g,'-')}-${p.date}.jpg`;
     document.getElementById('receiptModal').classList.add('open');
-  }
+  };
 
-  function closeReceiptModal() {
+  window.closeReceiptModal = function() {
     document.getElementById('receiptModal').classList.remove('open');
-  }
+  };
 
-  // PURCHASES & CREDITORS LOGIC
   function getPurchasePaidTotal(p) {
     return (p.payments || []).reduce((sum, pay) => sum + (pay.amount || 0), 0);
   }
 
-  function savePurchase(e) {
+  window.savePurchase = function(e) {
     e.preventDefault();
     const total = parseFloat(document.getElementById('pTotal').value) || 0;
     const paidNow = parseFloat(document.getElementById('pPaid').value) || 0;
@@ -1033,28 +1125,26 @@
     purchases.push(purchase);
     purchases.sort((a, b) => b.date.localeCompare(a.date));
     try {
-      localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
+      persistAllData();
     } catch {
       purchases.shift();
-      alert('Browser storage is full! Click "Backup JSON" and remove older receipt images.');
+      alert('Storage limit reached! Click "Backup JSON" and remove older receipt images.');
       return;
     }
-    cloudSave('purchases', purchase.id, purchase);
     e.target.reset();
     clearPurchaseReceipt();
     document.getElementById('pDate').value = today;
     renderPurchases();
-  }
+  };
 
-  function deletePurchase(id) {
+  window.deletePurchase = function(id) {
     if (!confirm('Delete this purchase and its linked receipt/payments?')) return;
     purchases = purchases.filter(p => p.id !== id);
-    localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
-    cloudDelete('purchases', id);
+    persistAllData();
     renderPurchases();
-  }
+  };
 
-  function openPayModal(id) {
+  window.openPayModal = function(id) {
     const p = purchases.find(item => item.id === id);
     if (!p) return;
     const balance = p.total - getPurchasePaidTotal(p);
@@ -1065,13 +1155,13 @@
     document.getElementById('payAmount').max = balance.toFixed(2);
     document.getElementById('payNote').value = '';
     document.getElementById('payModal').classList.add('open');
-  }
+  };
 
-  function closePayModal() {
+  window.closePayModal = function() {
     document.getElementById('payModal').classList.remove('open');
-  }
+  };
 
-  function submitCreditorPayment(e) {
+  window.submitCreditorPayment = function(e) {
     e.preventDefault();
     const id = Number(document.getElementById('payPurchaseId').value);
     const p = purchases.find(item => item.id === id);
@@ -1088,11 +1178,10 @@
       amount: amt,
       note: document.getElementById('payNote').value.trim() || 'Creditor settlement'
     });
-    localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
-    cloudSave('purchases', p.id, p);
+    persistAllData();
     closePayModal();
     renderPurchases();
-  }
+  };
 
   function renderPurchases() {
     let totalPurchased = 0, totalPaid = 0, overdueTotal = 0;
@@ -1169,8 +1258,7 @@
       '<tr><td colspan="8" style="text-align:center;color:#6b7280;">No purchases recorded yet.</td></tr>';
   }
 
-  // DAILY ENTRY LOGIC
-  function checkVariance() {
+  window.checkVariance = function() {
     const sales = parseFloat(document.getElementById('sales').value) || 0;
     const cash = parseFloat(document.getElementById('cash').value) || 0;
     const mpesa = parseFloat(document.getElementById('mpesa').value) || 0;
@@ -1184,9 +1272,9 @@
       box.className = 'variance-box warn';
       box.textContent = `Reconciliation Warning: Payments differ from POS Sales by ${fmt(diff)}`;
     }
-  }
+  };
 
-  function saveEntry(e) {
+  window.saveEntry = function(e) {
     e.preventDefault();
     const stockCalc = calculateDailyStockLoss();
     const entry = {
@@ -1215,23 +1303,21 @@
     };
     entries.push(entry);
     entries.sort((a, b) => b.date.localeCompare(a.date));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-    cloudSave('entries', entry.id, entry);
+    persistAllData();
     e.target.reset();
     document.getElementById('date').value = today;
     prefillOpeningStock();
     checkVariance();
     checkStockLoss();
     renderRecent();
-  }
+  };
 
-  function deleteEntry(id) {
+  window.deleteEntry = function(id) {
     if (!confirm('Delete this daily entry?')) return;
     entries = entries.filter(item => item.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-    cloudDelete('entries', id);
+    persistAllData();
     renderRecent();
-  }
+  };
 
   function getEffectiveStockLoss(e) {
     if ((e.openingStock || 0) > 0 || (e.closingStock || 0) > 0) {
@@ -1263,7 +1349,6 @@
     }).join('');
   }
 
-  // CASH EVENTS HELPER (INCLUDES SPOUSE SETTLEMENTS)
   function getAllCashEvents() {
     const events = [];
     entries.forEach(e => {
@@ -1320,15 +1405,13 @@
     return events.sort((a, b) => a.date.localeCompare(b.date) || a.sortId - b.sortId);
   }
 
-  // CASH USAGE & RUNNING BALANCE
-  function saveGlobalOpeningAndRender() {
+  window.saveGlobalOpeningAndRender = function() {
     globalOpeningBalance = parseFloat(document.getElementById('globalOpeningBalance').value) || 0;
-    localStorage.setItem(GLOBAL_OPENING_KEY, globalOpeningBalance);
-    cloudSaveSettings();
+    persistAllData();
     renderCashUsage();
-  }
+  };
 
-  function renderCashUsage() {
+  window.renderCashUsage = function() {
     const monthFilter = document.getElementById('usageMonthFilter').value;
     const events = getAllCashEvents();
 
@@ -1411,10 +1494,9 @@
     document.getElementById('runningBalanceTable').innerHTML = openingRow + (ledgerRows.length
       ? ledgerRows.reverse().join('')
       : '<tr><td colspan="6" style="text-align:center;color:#6b7280;">No cash transactions for this period.</td></tr>');
-  }
+  };
 
-  // MONTHLY & YEARLY P&L
-  function renderMonthly() {
+  window.renderMonthly = function() {
     const month = document.getElementById('reportMonth').value;
     const filtered = entries.filter(e => e.date.startsWith(month));
     let sales = 0, cogs = 0, opex = 0, totalStockLoss = 0;
@@ -1453,9 +1535,9 @@
       <tr><td>Less: Stock Losses & Write-offs</td><td class="num">(${fmt(totalStockLoss)})</td></tr>
       <tr style="background:#e0f2fe; font-size:1.05rem;"><th>Net Profit</th><th class="num">${fmt(net)}</th></tr>
     `;
-  }
+  };
 
-  function renderYearly() {
+  window.renderYearly = function() {
     const year = document.getElementById('reportYear').value;
     const months = ['01','02','03','04','05','06','07','08','09','10','11','12'];
     const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1500,34 +1582,32 @@
         <td class="num">${fmt(yLoss)}</td>
         <td class="num">${fmt(yNet)}</td>
       </tr>`;
-  }
+  };
 
-  // CASH FLOW STATEMENT
   function getCFPeriodKey() {
     const type = document.getElementById('cfPeriodType').value;
     return type === 'month' ? document.getElementById('cfMonth').value : document.getElementById('cfYear').value;
   }
 
-  function toggleCFPeriodInputs() {
+  window.toggleCFPeriodInputs = function() {
     const type = document.getElementById('cfPeriodType').value;
     document.getElementById('cfMonthWrap').style.display = type === 'month' ? 'flex' : 'none';
     document.getElementById('cfYearWrap').style.display = type === 'year' ? 'flex' : 'none';
     loadOpeningCashAndRenderCF();
-  }
+  };
 
-  function loadOpeningCashAndRenderCF() {
+  window.loadOpeningCashAndRenderCF = function() {
     const key = getCFPeriodKey();
     document.getElementById('openingCash').value = openingBalances[key] ?? globalOpeningBalance;
     renderCashFlow();
-  }
+  };
 
-  function saveOpeningCashAndRenderCF() {
+  window.saveOpeningCashAndRenderCF = function() {
     const key = getCFPeriodKey();
     openingBalances[key] = parseFloat(document.getElementById('openingCash').value) || 0;
-    localStorage.setItem(OPENING_KEY, JSON.stringify(openingBalances));
-    cloudSaveSettings();
+    persistAllData();
     renderCashFlow();
-  }
+  };
 
   function renderCashFlow() {
     const key = getCFPeriodKey();
@@ -1606,8 +1686,7 @@
     `;
   }
 
-  // EXPORTS & BACKUPS
-  function exportCSV() {
+  window.exportCSV = function() {
     const headers = [
       'Date','Sales','COGS','CashSales','MPesaSales','CreditSales',
       'OpeningStock','ClosingStock','TransferIn','TransferOut','StockLoss',
@@ -1626,9 +1705,9 @@
       ].join(','));
     });
     downloadFile(csvRows.join('\n'), `${getFileSlug()}-daily-${today}.csv`, 'text/csv');
-  }
+  };
 
-  function exportPurchasesCSV() {
+  window.exportPurchasesCSV = function() {
     const headers = ['Date','Supplier','InvoiceNo','Total','Paid','Balance','DueDate','HasReceipt','Notes'];
     const csvRows = [headers.join(',')];
     purchases.forEach(p => {
@@ -1640,12 +1719,12 @@
       ].join(','));
     });
     downloadFile(csvRows.join('\n'), `${getFileSlug()}-purchases-creditors-${today}.csv`, 'text/csv');
-  }
+  };
 
-  function downloadBackup() {
+  window.downloadBackup = function() {
     const payload = { shopName, entries, purchases, spouseSettlements, openingBalances, globalOpeningBalance };
     downloadFile(JSON.stringify(payload, null, 2), `${getFileSlug()}-backup-${today}.json`, 'application/json');
-  }
+  };
 
   function downloadFile(content, filename, type) {
     const blob = new Blob([content], { type });
@@ -1655,7 +1734,7 @@
     a.click();
   }
 
-  function restoreBackup(event) {
+  window.restoreBackup = function(event) {
     const file = event.target.files[0];
     if (!file) return;
     const reader = new FileReader();
@@ -1672,43 +1751,26 @@
           globalOpeningBalance = data.globalOpeningBalance || 0;
           if (data.shopName) {
             shopName = data.shopName;
-            localStorage.setItem(SHOP_NAME_KEY, shopName);
             applyShopName();
           }
-          localStorage.setItem(PURCHASES_KEY, JSON.stringify(purchases));
-          localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(spouseSettlements));
-          localStorage.setItem(OPENING_KEY, JSON.stringify(openingBalances));
-          localStorage.setItem(GLOBAL_OPENING_KEY, globalOpeningBalance);
           document.getElementById('globalOpeningBalance').value = globalOpeningBalance;
         } else {
           throw new Error('Invalid format');
         }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-
-        // Push restored data to Firebase
-        cloudSaveSettings();
-        entries.forEach(item => cloudSave('entries', item.id, item));
-        purchases.forEach(item => cloudSave('purchases', item.id, item));
-        spouseSettlements.forEach(item => cloudSave('spouseSettlements', item.id, item));
-
-        prefillOpeningStock();
-        checkStockLoss();
-        renderRecent();
-        renderPurchases();
-        renderTransfers();
-        alert('Backup restored and synced to Firebase!');
+        persistAllData();
+        refreshActiveViews();
+        alert('Backup restored and synced!');
       } catch {
         alert('Invalid backup file.');
       }
     };
     reader.readAsText(file);
-  }
+  };
 
   applyShopName();
   prefillOpeningStock();
   checkStockLoss();
   renderRecent();
-  loadFromFirebase();
 </script>
 </body>
 </html>
