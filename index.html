@@ -62,6 +62,7 @@
     label { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #374151; }
     input, select { padding: 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
     input:focus, select:focus { outline: 2px solid var(--primary-light); border-color: transparent; }
+    .readonly-total { background: #f3f4f6; color: #1f2937; font-weight: 700; }
 
     .variance-box { margin-top: 12px; padding: 10px 14px; border-radius: 6px; font-size: 0.9rem; font-weight: 600; background: #ecfdf5; color: #065f46; }
     .variance-box.warn { background: #fef3c7; color: #92400e; }
@@ -189,16 +190,38 @@
         </div>
         <div id="varianceBox" class="variance-box">Reconciliation: Balanced (KES 0.00 difference)</div>
 
-        <h3 class="sub-heading">2. Daily Stock Loss & Spouse Transfers (At Buying Cost — Excluded from TOT)</h3>
+        <h3 class="sub-heading">2. Daily Stock Count (Raw Materials + Shop Stock) & Spouse Transfers</h3>
         <div class="grid">
           <div class="form-group">
-            <label>Opening Stock (At Cost)</label>
-            <input type="number" id="openingStock" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+            <label>Opening Raw Materials (At Cost)</label>
+            <input type="number" id="openingRawStock" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
           </div>
           <div class="form-group">
-            <label>Closing Stock (Physical Count at Cost)</label>
-            <input type="number" id="closingStock" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+            <label>Opening Shop Stock (At Cost)</label>
+            <input type="number" id="openingShopStock" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
           </div>
+          <div class="form-group">
+            <label>Total Opening Stock (Auto)</label>
+            <input type="text" id="openingTotalStockDisplay" value="KES 0.00" readonly class="readonly-total" />
+          </div>
+        </div>
+
+        <div class="grid" style="margin-top: 12px;">
+          <div class="form-group">
+            <label>Closing Raw Materials (Physical Count)</label>
+            <input type="number" id="closingRawStock" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+          </div>
+          <div class="form-group">
+            <label>Closing Shop Stock (Physical Count)</label>
+            <input type="number" id="closingShopStock" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
+          </div>
+          <div class="form-group">
+            <label>Total Closing Stock (Auto)</label>
+            <input type="text" id="closingTotalStockDisplay" value="KES 0.00" readonly class="readonly-total" />
+          </div>
+        </div>
+
+        <div class="grid" style="margin-top: 12px;">
           <div class="form-group">
             <label>Stock Transfer IN (From Spouse)</label>
             <input type="number" id="transferIn" min="0" step="0.01" value="0" oninput="checkStockLoss()" />
@@ -212,7 +235,7 @@
             <input type="text" id="todayPurchasesDisplay" value="KES 0.00" readonly style="background:#f3f4f6; color:#4b5563;" />
           </div>
         </div>
-        <div id="stockLossBox" class="variance-box">Stock Check: Enter Opening & Closing Stock to calculate daily stock loss.</div>
+        <div id="stockLossBox" class="variance-box">Stock Check: Enter Opening & Closing Stock (Raw Materials & Shop Stock) to calculate daily stock loss.</div>
 
         <h3 class="sub-heading">3. Operating Expenses & Known Write-offs</h3>
         <div class="grid">
@@ -288,6 +311,7 @@
               <th class="num">Sales</th>
               <th class="num">COGS</th>
               <th class="num">OPEX</th>
+              <th class="num">Closing Stock (Raw / Shop)</th>
               <th class="num">Stock Loss</th>
               <th class="num">Net Profit</th>
               <th>Notes</th>
@@ -889,16 +913,26 @@
   }
 
   function prefillOpeningStock() {
-    const lastWithClosing = entries.find(e => (e.closingStock || 0) > 0);
+    const lastWithClosing = entries.find(e =>
+      (e.closingStock || 0) > 0 || (e.closingRawStock || 0) > 0 || (e.closingShopStock || 0) > 0
+    );
     if (lastWithClosing) {
-      document.getElementById('openingStock').value = lastWithClosing.closingStock;
+      const hasSplit = lastWithClosing.closingRawStock !== undefined || lastWithClosing.closingShopStock !== undefined;
+      document.getElementById('openingRawStock').value = hasSplit ? (lastWithClosing.closingRawStock || 0) : 0;
+      document.getElementById('openingShopStock').value = hasSplit ? (lastWithClosing.closingShopStock || 0) : (lastWithClosing.closingStock || 0);
     }
   }
 
   function calculateDailyStockLoss() {
     const dateStr = document.getElementById('date').value;
-    const opening = parseFloat(document.getElementById('openingStock').value) || 0;
-    const closing = parseFloat(document.getElementById('closingStock').value) || 0;
+    const openingRaw = parseFloat(document.getElementById('openingRawStock').value) || 0;
+    const openingShop = parseFloat(document.getElementById('openingShopStock').value) || 0;
+    const opening = openingRaw + openingShop;
+
+    const closingRaw = parseFloat(document.getElementById('closingRawStock').value) || 0;
+    const closingShop = parseFloat(document.getElementById('closingShopStock').value) || 0;
+    const closing = closingRaw + closingShop;
+
     const transferIn = parseFloat(document.getElementById('transferIn').value) || 0;
     const transferOut = parseFloat(document.getElementById('transferOut').value) || 0;
     const cogs = parseFloat(document.getElementById('cogs').value) || 0;
@@ -907,31 +941,37 @@
     const totalPurchases = tabPurchases + quickPurchases;
     const expectedClosing = opening + totalPurchases + transferIn - cogs - transferOut;
     const loss = (opening > 0 || closing > 0) ? (expectedClosing - closing) : 0;
-    return { opening, closing, transferIn, transferOut, totalPurchases, tabPurchases, expectedClosing, loss };
+    return {
+      openingRaw, openingShop, opening,
+      closingRaw, closingShop, closing,
+      transferIn, transferOut, totalPurchases, tabPurchases, expectedClosing, loss
+    };
   }
 
   window.checkStockLoss = function() {
     const { opening, closing, tabPurchases, expectedClosing, loss } = calculateDailyStockLoss();
     const writeoff = parseFloat(document.getElementById('writeoff').value) || 0;
+    document.getElementById('openingTotalStockDisplay').value = fmt(opening);
+    document.getElementById('closingTotalStockDisplay').value = fmt(closing);
     document.getElementById('todayPurchasesDisplay').value = fmt(tabPurchases);
     const box = document.getElementById('stockLossBox');
 
     if (opening === 0 && closing === 0) {
       box.className = 'variance-box';
-      box.textContent = 'Stock Check: Enter Opening & Closing Stock to calculate daily stock loss.';
+      box.textContent = 'Stock Check: Enter Opening & Closing Stock (Raw Materials & Shop Stock) to calculate daily stock loss.';
       return;
     }
 
     if (loss > 0.01) {
       const unexplained = loss - writeoff;
       box.className = 'variance-box danger';
-      box.textContent = `Stock Loss Detected: ${fmt(loss)} (Expected Closing: ${fmt(expectedClosing)} vs Actual: ${fmt(closing)})${writeoff > 0 ? ` — Unexplained: ${fmt(unexplained)}` : ''}`;
+      box.textContent = `Stock Loss Detected: ${fmt(loss)} (Expected Total Closing: ${fmt(expectedClosing)} vs Actual: ${fmt(closing)})${writeoff > 0 ? ` — Unexplained: ${fmt(unexplained)}` : ''}`;
     } else if (loss < -0.01) {
       box.className = 'variance-box warn';
-      box.textContent = `Stock Surplus: ${fmt(Math.abs(loss))} (Actual Closing is higher than Expected ${fmt(expectedClosing)})`;
+      box.textContent = `Stock Surplus: ${fmt(Math.abs(loss))} (Actual Total Closing is higher than Expected ${fmt(expectedClosing)})`;
     } else {
       box.className = 'variance-box';
-      box.textContent = `Stock Balanced: KES 0.00 loss (Expected Closing: ${fmt(expectedClosing)})`;
+      box.textContent = `Stock Balanced: KES 0.00 loss (Expected Total Closing: ${fmt(expectedClosing)})`;
     }
   };
 
@@ -1285,7 +1325,11 @@
       cash: parseFloat(document.getElementById('cash').value) || 0,
       mpesa: parseFloat(document.getElementById('mpesa').value) || 0,
       credit: parseFloat(document.getElementById('credit').value) || 0,
+      openingRawStock: stockCalc.openingRaw,
+      openingShopStock: stockCalc.openingShop,
       openingStock: stockCalc.opening,
+      closingRawStock: stockCalc.closingRaw,
+      closingShopStock: stockCalc.closingShop,
       closingStock: stockCalc.closing,
       transferIn: stockCalc.transferIn,
       transferOut: stockCalc.transferOut,
@@ -1329,18 +1373,27 @@
   function renderRecent() {
     const tbody = document.getElementById('recentTable');
     if (!entries.length) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#6b7280;">No entries recorded yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#6b7280;">No entries recorded yet.</td></tr>';
       return;
     }
     tbody.innerHTML = entries.slice(0, 30).map(e => {
       const loss = getEffectiveStockLoss(e);
       const net = (e.sales || 0) - (e.cogs || 0) - (e.opex || 0) - loss;
       const lossColor = loss > 0.01 ? 'var(--danger)' : (loss < -0.01 ? 'var(--warning)' : 'var(--muted)');
+      const hasSplit = e.closingRawStock !== undefined || e.closingShopStock !== undefined;
+      const rawClosing = hasSplit ? (e.closingRawStock || 0) : 0;
+      const shopClosing = hasSplit ? (e.closingShopStock || 0) : (e.closingStock || 0);
+      const totalClosing = e.closingStock || (rawClosing + shopClosing);
+
       return `<tr>
         <td>${e.date}</td>
         <td class="num">${fmt(e.sales)}</td>
         <td class="num">${fmt(e.cogs)}</td>
         <td class="num">${fmt(e.opex)}</td>
+        <td class="num">
+          <strong>${fmt(totalClosing)}</strong>
+          <div style="font-size:0.75rem; color:var(--muted);">Raw: ${fmt(rawClosing)} | Shop: ${fmt(shopClosing)}</div>
+        </td>
         <td class="num" style="font-weight:600; color:${lossColor};">${fmt(loss)}</td>
         <td class="num" style="font-weight:600;">${fmt(net)}</td>
         <td>${e.opexCategory && e.opexCategory !== 'None' ? `[${e.opexCategory}] ` : ''}${e.notes || ''}</td>
@@ -1689,15 +1742,26 @@
   window.exportCSV = function() {
     const headers = [
       'Date','Sales','COGS','CashSales','MPesaSales','CreditSales',
-      'OpeningStock','ClosingStock','TransferIn','TransferOut','StockLoss',
+      'OpeningRawStock','OpeningShopStock','OpeningTotalStock',
+      'ClosingRawStock','ClosingShopStock','ClosingTotalStock',
+      'TransferIn','TransferOut','StockLoss',
       'OPEX','Category','WriteOff','DebtorCollections','QuickSupplierPayments',
       'EquipmentPurchase','LoanReceived','LoanRepayment','Drawings','Notes'
     ];
     const csvRows = [headers.join(',')];
     entries.forEach(e => {
+      const hasOpenSplit = e.openingRawStock !== undefined || e.openingShopStock !== undefined;
+      const openRaw = hasOpenSplit ? (e.openingRawStock || 0) : 0;
+      const openShop = hasOpenSplit ? (e.openingShopStock || 0) : (e.openingStock || 0);
+      const hasCloseSplit = e.closingRawStock !== undefined || e.closingShopStock !== undefined;
+      const closeRaw = hasCloseSplit ? (e.closingRawStock || 0) : 0;
+      const closeShop = hasCloseSplit ? (e.closingShopStock || 0) : (e.closingStock || 0);
+
       csvRows.push([
         e.date, e.sales || 0, e.cogs || 0, e.cash || 0, e.mpesa || 0, e.credit || 0,
-        e.openingStock || 0, e.closingStock || 0, e.transferIn || 0, e.transferOut || 0, getEffectiveStockLoss(e),
+        openRaw, openShop, e.openingStock || (openRaw + openShop),
+        closeRaw, closeShop, e.closingStock || (closeRaw + closeShop),
+        e.transferIn || 0, e.transferOut || 0, getEffectiveStockLoss(e),
         e.opex || 0, `"${e.opexCategory || 'None'}"`, e.writeoff || 0,
         e.debtorCollections || 0, e.supplierPayments || 0, e.equipmentPurchase || 0,
         e.loanReceived || 0, e.loanRepayment || 0, e.drawings || 0,
