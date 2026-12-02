@@ -1835,7 +1835,7 @@
   prefillOpeningStock();
   checkStockLoss();
   renderRecent();
- // === ACTIVE UNTIL MIDNIGHT ADD-ON ===
+// === ACTIVE UNTIL MIDNIGHT + EDIT ANY DAY ADD-ON ===
   (function initMidnightEditableEntries() {
     // 1. Inject required CSS
     const style = document.createElement('style');
@@ -1897,7 +1897,7 @@
 
     let userClearedForm = false;
 
-    // 4. Populate form with an entry
+    // 4. Populate form with any entry
     function populateFormWithEntry(entry, shouldScroll = false) {
       if (!entry) return;
       document.getElementById('editingEntryId').value = entry.id;
@@ -1924,7 +1924,10 @@
       document.getElementById('drawings').value = entry.drawings || 0;
       document.getElementById('notes').value = entry.notes || '';
 
-      document.getElementById('saveEntryBtn').textContent = 'Update Active Entry';
+      const isTodayOrFuture = entry.date >= getLocalToday();
+      document.getElementById('saveEntryBtn').textContent = isTodayOrFuture
+        ? 'Update Active Entry'
+        : `Update Entry (${entry.date})`;
       document.getElementById('cancelEditBtn').style.display = 'inline-block';
       checkVariance();
       checkStockLoss();
@@ -1955,15 +1958,6 @@
         }
       });
 
-      // If midnight just passed while an old entry was open in the form, reset it
-      const openId = Number(document.getElementById('editingEntryId').value);
-      if (openId) {
-        const openEntry = entries.find(e => e.id === openId);
-        if (openEntry && (openEntry.status === 'submitted' || openEntry.date < currentDay)) {
-          window.cancelEditEntry();
-        }
-      }
-
       if (changed) {
         persistAllData();
         renderRecent();
@@ -1979,13 +1973,13 @@
       const banner = document.getElementById('midnightBanner');
       if (banner) {
         banner.innerHTML = `
-          <span>🟡 Daily entries for <strong>${getLocalToday()}</strong> remain active & editable until midnight.</span>
+          <span>🟡 Daily entries for <strong>${getLocalToday()}</strong> stay active until midnight. Past days can be edited anytime below.</span>
           <span>Auto-submits in: <strong>${hrs}h ${mins}m</strong></span>
         `;
       }
     }
 
-    // 6. Enhance Recent Entries Table & Auto-Pick Today's Entry After Sync
+    // 6. Add Status Badges & Edit Button to EVERY Row in Recent Entries
     const recentTbody = document.getElementById('recentTable');
     function decorateRecentTable() {
       if (!recentTbody) return;
@@ -2002,23 +1996,22 @@
         const e = visibleEntries[idx];
         if (!e || tr.dataset.decorated) return;
 
-        const isEditable = e.status !== 'submitted' && e.date >= currentDay;
+        const isActive = e.status !== 'submitted' && e.date >= currentDay;
         const statusTd = document.createElement('td');
-        statusTd.innerHTML = isEditable
+        statusTd.innerHTML = isActive
           ? '<span class="badge badge-active">Active</span>'
           : '<span class="badge badge-submitted">Submitted</span>';
 
         const actionTd = tr.lastElementChild;
         tr.insertBefore(statusTd, actionTd);
 
-        if (isEditable) {
-          actionTd.style.whiteSpace = 'nowrap';
-          const editBtn = document.createElement('button');
-          editBtn.className = 'btn-edit';
-          editBtn.textContent = 'Edit';
-          editBtn.onclick = () => window.editEntry(e.id);
-          actionTd.prepend(editBtn);
-        }
+        actionTd.style.whiteSpace = 'nowrap';
+        const editBtn = document.createElement('button');
+        editBtn.className = 'btn-edit';
+        editBtn.textContent = 'Edit';
+        editBtn.onclick = () => window.editEntry(e.id);
+        actionTd.prepend(editBtn);
+
         tr.dataset.decorated = '1';
       });
 
@@ -2029,14 +2022,10 @@
     const observer = new MutationObserver(decorateRecentTable);
     if (recentTbody) observer.observe(recentTbody, { childList: true });
 
-    // 7. Edit, Clear & Override Save Entry
+    // 7. Edit Any Day, Clear & Save Entry
     window.editEntry = function(id) {
       const entry = entries.find(item => item.id === id);
       if (!entry) return;
-      if (entry.status === 'submitted' || entry.date < getLocalToday()) {
-        alert('This entry was already submitted at midnight and is locked.');
-        return;
-      }
       userClearedForm = false;
       populateFormWithEntry(entry, true);
     };
@@ -2058,12 +2047,12 @@
       const stockCalc = calculateDailyStockLoss();
       const editId = Number(document.getElementById('editingEntryId').value);
       const entryDate = document.getElementById('date').value;
-      const isEditable = entryDate >= getLocalToday();
+      const isTodayOrFuture = entryDate >= getLocalToday();
 
       const entryData = {
         id: editId || Date.now(),
         date: entryDate,
-        status: isEditable ? 'active' : 'submitted',
+        status: isTodayOrFuture ? 'active' : 'submitted',
         sales: parseFloat(document.getElementById('sales').value) || 0,
         cogs: parseFloat(document.getElementById('cogs').value) || 0,
         cash: parseFloat(document.getElementById('cash').value) || 0,
@@ -2100,7 +2089,7 @@
       persistAllData();
       renderRecent();
 
-      if (isEditable) {
+      if (isTodayOrFuture) {
         userClearedForm = false;
         populateFormWithEntry(entryData, false);
       } else {
