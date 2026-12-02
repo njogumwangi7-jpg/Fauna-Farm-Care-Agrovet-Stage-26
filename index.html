@@ -1835,7 +1835,7 @@
   prefillOpeningStock();
   checkStockLoss();
   renderRecent();
-  // === ACTIVE UNTIL MIDNIGHT ADD-ON ===
+ // === ACTIVE UNTIL MIDNIGHT ADD-ON ===
   (function initMidnightEditableEntries() {
     // 1. Inject required CSS
     const style = document.createElement('style');
@@ -1851,7 +1851,7 @@
     `;
     document.head.appendChild(style);
 
-    // 2. Inject Midnight Banner, Hidden Edit ID, Cancel Button & Status Column Header
+    // 2. Inject Midnight Banner, Hidden Edit ID, Clear Button & Status Column Header
     const dailyCard = document.querySelector('#daily .card');
     const entryForm = document.getElementById('entryForm');
     if (dailyCard && entryForm) {
@@ -1875,7 +1875,7 @@
         cancelBtn.className = 'btn-outline';
         cancelBtn.style.display = 'none';
         cancelBtn.style.marginLeft = '8px';
-        cancelBtn.textContent = 'Cancel Edit';
+        cancelBtn.textContent = 'Clear / New Entry';
         cancelBtn.onclick = () => window.cancelEditEntry();
         submitBtn.parentElement.appendChild(cancelBtn);
       }
@@ -1895,7 +1895,52 @@
     }
     document.getElementById('date').value = getLocalToday();
 
-    // 4. Auto-submit past-day entries at midnight
+    let userClearedForm = false;
+
+    // 4. Populate form with an entry
+    function populateFormWithEntry(entry, shouldScroll = false) {
+      if (!entry) return;
+      document.getElementById('editingEntryId').value = entry.id;
+      document.getElementById('date').value = entry.date;
+      document.getElementById('sales').value = entry.sales || 0;
+      document.getElementById('cogs').value = entry.cogs || 0;
+      document.getElementById('cash').value = entry.cash || 0;
+      document.getElementById('mpesa').value = entry.mpesa || 0;
+      document.getElementById('credit').value = entry.credit || 0;
+      document.getElementById('openingRawStock').value = entry.openingRawStock || 0;
+      document.getElementById('openingShopStock').value = entry.openingShopStock || 0;
+      document.getElementById('closingRawStock').value = entry.closingRawStock || 0;
+      document.getElementById('closingShopStock').value = entry.closingShopStock || 0;
+      document.getElementById('transferIn').value = entry.transferIn || 0;
+      document.getElementById('transferOut').value = entry.transferOut || 0;
+      document.getElementById('opex').value = entry.opex || 0;
+      document.getElementById('opexCategory').value = entry.opexCategory || 'None';
+      document.getElementById('writeoff').value = entry.writeoff || 0;
+      document.getElementById('debtorCollections').value = entry.debtorCollections || 0;
+      document.getElementById('supplierPayments').value = entry.supplierPayments || 0;
+      document.getElementById('equipmentPurchase').value = entry.equipmentPurchase || 0;
+      document.getElementById('loanReceived').value = entry.loanReceived || 0;
+      document.getElementById('loanRepayment').value = entry.loanRepayment || 0;
+      document.getElementById('drawings').value = entry.drawings || 0;
+      document.getElementById('notes').value = entry.notes || '';
+
+      document.getElementById('saveEntryBtn').textContent = 'Update Active Entry';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+      checkVariance();
+      checkStockLoss();
+      if (shouldScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function autoLoadTodayEntry() {
+      if (userClearedForm || document.getElementById('editingEntryId').value) return;
+      const currentDay = getLocalToday();
+      const todayEntry = entries.find(e => e.date === currentDay && e.status !== 'submitted');
+      if (todayEntry) {
+        populateFormWithEntry(todayEntry, false);
+      }
+    }
+
+    // 5. Auto-submit past-day entries at midnight
     function finalizePastEntries() {
       const currentDay = getLocalToday();
       let changed = false;
@@ -1909,6 +1954,16 @@
           changed = true;
         }
       });
+
+      // If midnight just passed while an old entry was open in the form, reset it
+      const openId = Number(document.getElementById('editingEntryId').value);
+      if (openId) {
+        const openEntry = entries.find(e => e.id === openId);
+        if (openEntry && (openEntry.status === 'submitted' || openEntry.date < currentDay)) {
+          window.cancelEditEntry();
+        }
+      }
+
       if (changed) {
         persistAllData();
         renderRecent();
@@ -1930,7 +1985,7 @@
       }
     }
 
-    // 5. Enhance Recent Entries Table with Status Badges & Edit Buttons
+    // 6. Enhance Recent Entries Table & Auto-Pick Today's Entry After Sync
     const recentTbody = document.getElementById('recentTable');
     function decorateRecentTable() {
       if (!recentTbody) return;
@@ -1966,13 +2021,15 @@
         }
         tr.dataset.decorated = '1';
       });
+
+      autoLoadTodayEntry();
       observer.observe(recentTbody, { childList: true });
     }
 
     const observer = new MutationObserver(decorateRecentTable);
     if (recentTbody) observer.observe(recentTbody, { childList: true });
 
-    // 6. Edit, Cancel & Override Save Entry
+    // 7. Edit, Clear & Override Save Entry
     window.editEntry = function(id) {
       const entry = entries.find(item => item.id === id);
       if (!entry) return;
@@ -1980,38 +2037,12 @@
         alert('This entry was already submitted at midnight and is locked.');
         return;
       }
-      document.getElementById('editingEntryId').value = entry.id;
-      document.getElementById('date').value = entry.date;
-      document.getElementById('sales').value = entry.sales || 0;
-      document.getElementById('cogs').value = entry.cogs || 0;
-      document.getElementById('cash').value = entry.cash || 0;
-      document.getElementById('mpesa').value = entry.mpesa || 0;
-      document.getElementById('credit').value = entry.credit || 0;
-      document.getElementById('openingRawStock').value = entry.openingRawStock || 0;
-      document.getElementById('openingShopStock').value = entry.openingShopStock || 0;
-      document.getElementById('closingRawStock').value = entry.closingRawStock || 0;
-      document.getElementById('closingShopStock').value = entry.closingShopStock || 0;
-      document.getElementById('transferIn').value = entry.transferIn || 0;
-      document.getElementById('transferOut').value = entry.transferOut || 0;
-      document.getElementById('opex').value = entry.opex || 0;
-      document.getElementById('opexCategory').value = entry.opexCategory || 'None';
-      document.getElementById('writeoff').value = entry.writeoff || 0;
-      document.getElementById('debtorCollections').value = entry.debtorCollections || 0;
-      document.getElementById('supplierPayments').value = entry.supplierPayments || 0;
-      document.getElementById('equipmentPurchase').value = entry.equipmentPurchase || 0;
-      document.getElementById('loanReceived').value = entry.loanReceived || 0;
-      document.getElementById('loanRepayment').value = entry.loanRepayment || 0;
-      document.getElementById('drawings').value = entry.drawings || 0;
-      document.getElementById('notes').value = entry.notes || '';
-
-      document.getElementById('saveEntryBtn').textContent = 'Update Active Entry';
-      document.getElementById('cancelEditBtn').style.display = 'inline-block';
-      checkVariance();
-      checkStockLoss();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      userClearedForm = false;
+      populateFormWithEntry(entry, true);
     };
 
     window.cancelEditEntry = function() {
+      userClearedForm = true;
       document.getElementById('editingEntryId').value = '';
       document.getElementById('entryForm').reset();
       document.getElementById('date').value = getLocalToday();
@@ -2027,10 +2058,12 @@
       const stockCalc = calculateDailyStockLoss();
       const editId = Number(document.getElementById('editingEntryId').value);
       const entryDate = document.getElementById('date').value;
+      const isEditable = entryDate >= getLocalToday();
+
       const entryData = {
         id: editId || Date.now(),
         date: entryDate,
-        status: entryDate >= getLocalToday() ? 'active' : 'submitted',
+        status: isEditable ? 'active' : 'submitted',
         sales: parseFloat(document.getElementById('sales').value) || 0,
         cogs: parseFloat(document.getElementById('cogs').value) || 0,
         cash: parseFloat(document.getElementById('cash').value) || 0,
@@ -2065,13 +2098,20 @@
       }
       entries.sort((a, b) => b.date.localeCompare(a.date));
       persistAllData();
-      window.cancelEditEntry();
       renderRecent();
+
+      if (isEditable) {
+        userClearedForm = false;
+        populateFormWithEntry(entryData, false);
+      } else {
+        window.cancelEditEntry();
+      }
     };
 
-    // 7. Initialize & Run 30-Second Midnight Check
+    // 8. Initialize & Run 30-Second Midnight Check
     finalizePastEntries();
     decorateRecentTable();
+    autoLoadTodayEntry();
     updateMidnightBanner();
     setInterval(() => {
       finalizePastEntries();
