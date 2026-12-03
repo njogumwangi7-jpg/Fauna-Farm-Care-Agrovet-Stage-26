@@ -2553,5 +2553,399 @@
   updateSpouseCreditBadge();
 })();
 </script>
+  <!-- ProdFlow Daily Cash Shot / Reconciliation Add-on -->
+<script>
+(function () {
+  // 1. Persist cashReconciliations in state & localStorage
+  const prevNormalize = window.normalizeState;
+  window.normalizeState = function (raw) {
+    const base = typeof prevNormalize === 'function' ? prevNormalize(raw) : (raw || {});
+    base.cashReconciliations = Array.isArray(raw?.cashReconciliations)
+      ? raw.cashReconciliations.filter(x => x && typeof x === 'object')
+      : [];
+    return base;
+  };
+
+  if (!Array.isArray(state.cashReconciliations)) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_V4) || '{}');
+      state.cashReconciliations = Array.isArray(saved.cashReconciliations) ? saved.cashReconciliations : [];
+    } catch (e) {
+      state.cashReconciliations = [];
+    }
+  }
+
+  function todayIsoDate() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  // 2. Auto-pull figures from ProdFlow for a given YYYY-MM-DD date
+  window.getCashFlowForDate = function (dateStr) {
+    const d = String(dateStr || todayIsoDate()).slice(0, 10);
+
+    // Paid sales only (exclude Credit)
+    const paidSales = (state.sales || []).reduce((sum, s) => {
+      if (String(s.date || '').startsWith(d) && s.paymentMethod !== 'Credit') {
+        return sum + num(s.revenue, 0);
+      }
+      return sum;
+    }, 0);
+
+    // Customer credit repayments + Spouse cash repayments
+    const custRepayments = (state.creditPayments || []).reduce((sum, p) =>
+      String(p.date || '').startsWith(d) ? sum + num(p.amount, 0) : sum, 0);
+
+    const spouseRepayments = (state.spouseCredits || []).reduce((sum, tx) =>
+      String(tx.date || '').startsWith(d) && tx.type === 'repayment' ? sum + num(tx.amount, 0) : sum, 0);
+
+    // Received supplier orders (GRNs) on that date
+    const purchasesPaid = (state.orders || []).reduce((sum, o) => {
+      const st = o.status || 'Received';
+      if (st === 'Received' && String(o.receivedAt || o.date || '').startsWith(d)) {
+        return sum + num(o.totalCost, 0);
+      }
+      return sum;
+    }, 0);
+
+    // Spouse cash credit given (excludes non-cash goods transfers)
+    const spouseCashOut = (state.spouseCredits || []).reduce((sum, tx) =>
+      String(tx.date || '').startsWith(d) && tx.type === 'credit' ? sum + num(tx.amount, 0) : sum, 0);
+
+    return {
+      paidSales,
+      debtsPaid: custRepayments + spouseRepayments,
+      purchasesPaid,
+      spouseCashOut
+    };
+  };
+
+  window.autoFillCashShotForDate = function () {
+    const dateEl = document.getElementById('shot-date');
+    if (!dateEl) return;
+    const d = dateEl.value || todayIsoDate();
+    const auto = getCashFlowForDate(d);
+
+    // Carry forward last saved closing balances as opening balances
+    const lastRec = (state.cashReconciliations || [])[state.cashReconciliations.length - 1];
+    if (lastRec && !document.getElementById('shot-open-cash').dataset.edited) {
+      document.getElementById('shot-open-cash').value = num(lastRec.closeCash, 0);
+      document.getElementById('shot-open-mpesa').value = num(lastRec.closeMpesa, 0);
+      document.getElementById('shot-open-bank').value = num(lastRec.closeBank, 0);
+    }
+
+    document.getElementById('shot-sales').value = parseFloat(auto.paidSales.toFixed(2));
+    document.getElementById('shot-debts-paid').value = parseFloat(auto.debtsPaid.toFixed(2));
+    document.getElementById('shot-purchases-paid').value = parseFloat(auto.purchasesPaid.toFixed(2));
+    document.getElementById('shot-spouse-cash').value = parseFloat(auto.spouseCashOut.toFixed(2));
+    recalcCashShot();
+  };
+
+  window.recalcCashShot = function () {
+    const openCash = Math.max(0, num(document.getElementById('shot-open-cash')?.value, 0));
+    const openMpesa = Math.max(0, num(document.getElementById('shot-open-mpesa')?.value, 0));
+    const openBank = Math.max(0, num(document.getElementById('shot-open-bank')?.value, 0));
+    const openingTotal = openCash + openMpesa + openBank;
+
+    const sales = Math.max(0, num(document.getElementById('shot-sales')?.value, 0));
+    const debtsPaid = Math.max(0, num(document.getElementById('shot-debts-paid')?.value, 0));
+    const ownerAdd = Math.max(0, num(document.getElementById('shot-owner-add')?.value, 0));
+
+    const purchasesPaid = Math.max(0, num(document.getElementById('shot-purchases-paid')?.value, 0));
+    const expensesPaid = Math.max(0, num(document.getElementById('shot-expenses-paid')?.value, 0));
+    const drawings = Math.max(0, num(document.getElementById('shot-drawings')?.value, 0));
+    const spouseCash = Math.max(0, num(document.getElementById('shot-spouse-cash')?.value, 0));
+
+    const closeCash = Math.max(0, num(document.getElementById('shot-close-cash')?.value, 0));
+    const closeMpesa = Math.max(0, num(document.getElementById('shot-close-mpesa')?.value, 0));
+    const closeBank = Math.max(0, num(document.getElementById('shot-close-bank')?.value, 0));
+    const closingTotal = closeCash + closeMpesa + closeBank;
+
+    const totalInflows = openingTotal + sales + debtsPaid + ownerAdd;
+    const totalOutflows = purchasesPaid + expensesPaid + drawings + spouseCash;
+    const expectedClosing = totalInflows - totalOutflows;
+    const shot = expectedClosing - closingTotal;
+
+    const box = document.getElementById('shot-result-box');
+    if (!box) return;
+
+    const isShort = shot > 0.009;
+    const isOver = shot < -0.009;
+    const statusLabel = isShort ? 'CASH SHORT (SHOT)' : (isOver ? 'CASH OVER (SURPLUS)' : 'BALANCED');
+    const statusCls = isShort
+      ? 'bg-rose-100 text-rose-800 border-rose-200'
+      : (isOver ? 'bg-blue-100 text-blue-800 border-blue-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200');
+
+    box.innerHTML = `
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="p-3 rounded-2xl bg-white border border-stone-200">
+          <div class="text-[10px] font-bold text-stone-400 uppercase">Expected Closing Cash</div>
+          <div class="text-base font-black text-stone-900 tabular-nums mt-0.5">${formatMoney(expectedClosing)}</div>
+          <div class="text-[10px] text-stone-500 mt-0.5">In: ${formatMoney(totalInflows)} · Out: ${formatMoney(totalOutflows)}</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-white border border-stone-200">
+          <div class="text-[10px] font-bold text-stone-400 uppercase">Actual Closing Cash</div>
+          <div class="text-base font-black text-stone-900 tabular-nums mt-0.5">${formatMoney(closingTotal)}</div>
+          <div class="text-[10px] text-stone-500 mt-0.5">Cash + M-Pesa + Bank</div>
+        </div>
+        <div class="p-3 rounded-2xl border ${statusCls}">
+          <div class="text-[10px] font-black uppercase">${statusLabel}</div>
+          <div class="text-lg font-black tabular-nums mt-0.5">${formatMoney(Math.abs(shot))}</div>
+          <div class="text-[10px] font-semibold mt-0.5">${isShort ? 'Missing from expected balance' : (isOver ? 'Above expected balance' : 'Exact match')}</div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.saveCashShotRecord = function (e) {
+    e.preventDefault();
+    const date = document.getElementById('shot-date')?.value || todayIsoDate();
+    const openCash = Math.max(0, num(document.getElementById('shot-open-cash')?.value, 0));
+    const openMpesa = Math.max(0, num(document.getElementById('shot-open-mpesa')?.value, 0));
+    const openBank = Math.max(0, num(document.getElementById('shot-open-bank')?.value, 0));
+    const sales = Math.max(0, num(document.getElementById('shot-sales')?.value, 0));
+    const debtsPaid = Math.max(0, num(document.getElementById('shot-debts-paid')?.value, 0));
+    const ownerAdd = Math.max(0, num(document.getElementById('shot-owner-add')?.value, 0));
+    const purchasesPaid = Math.max(0, num(document.getElementById('shot-purchases-paid')?.value, 0));
+    const expensesPaid = Math.max(0, num(document.getElementById('shot-expenses-paid')?.value, 0));
+    const drawings = Math.max(0, num(document.getElementById('shot-drawings')?.value, 0));
+    const spouseCash = Math.max(0, num(document.getElementById('shot-spouse-cash')?.value, 0));
+    const closeCash = Math.max(0, num(document.getElementById('shot-close-cash')?.value, 0));
+    const closeMpesa = Math.max(0, num(document.getElementById('shot-close-mpesa')?.value, 0));
+    const closeBank = Math.max(0, num(document.getElementById('shot-close-bank')?.value, 0));
+    const notes = document.getElementById('shot-notes')?.value.trim() || '';
+
+    const openingTotal = openCash + openMpesa + openBank;
+    const closingTotal = closeCash + closeMpesa + closeBank;
+    const expectedClosing = (openingTotal + sales + debtsPaid + ownerAdd) - (purchasesPaid + expensesPaid + drawings + spouseCash);
+    const shot = expectedClosing - closingTotal;
+
+    state.cashReconciliations.push({
+      id: 'shot-' + Date.now().toString().slice(-6),
+      date,
+      openCash, openMpesa, openBank, openingTotal,
+      sales, debtsPaid, ownerAdd,
+      purchasesPaid, expensesPaid, drawings, spouseCash,
+      closeCash, closeMpesa, closeBank, closingTotal,
+      expectedClosing, shot, notes
+    });
+
+    saveState();
+    renderAll();
+    showToast(`Saved cash reconciliation for ${date}`);
+  };
+
+  window.deleteCashShotRecord = function (id) {
+    openConfirmDialog('Delete Cash Reconciliation', 'Remove this saved cash shot record?', function () {
+      state.cashReconciliations = (state.cashReconciliations || []).filter(r => r.id !== id);
+      saveState();
+      renderAll();
+      showToast('Removed cash reconciliation record');
+    });
+  };
+
+  // 3. Inject Quick Button & Sub-Tab
+  function injectCashShotUI() {
+    const homeActions = document.querySelector('#tab-home .flex.flex-wrap.items-center.gap-2');
+    if (homeActions && !document.getElementById('home-cash-shot-btn')) {
+      const btn = document.createElement('button');
+      btn.id = 'home-cash-shot-btn';
+      btn.type = 'button';
+      btn.onclick = () => { switchTab('sell-logs'); switchLogTab('cash-shot'); };
+      btn.className = 'tactile-btn px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold inline-flex items-center gap-1.5';
+      btn.innerHTML = '<i class="fa-solid fa-scale-balanced text-emerald-400"></i><span>Cash Shot</span>';
+      homeActions.prepend(btn);
+    }
+
+    const logTabsBar = document.querySelector('#tab-sell-logs .inline-flex.rounded-2xl.bg-stone-100');
+    if (logTabsBar && !document.getElementById('cash-shot-subtab-btn')) {
+      const tabBtn = document.createElement('button');
+      tabBtn.id = 'cash-shot-subtab-btn';
+      tabBtn.type = 'button';
+      tabBtn.dataset.logtab = 'cash-shot';
+      tabBtn.onclick = () => switchLogTab('cash-shot');
+      tabBtn.className = 'log-subtab px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all text-stone-600';
+      tabBtn.textContent = 'Cash Shot';
+      logTabsBar.appendChild(tabBtn);
+    }
+  }
+
+  // 4. Render Cash Shot Sub-Tab
+  const prevRenderLogs = window.renderLogsContent;
+  window.renderLogsContent = function () {
+    if (typeof activeLogTab !== 'undefined' && activeLogTab === 'cash-shot') {
+      if (typeof switchLogTabStyleOnly === 'function') switchLogTabStyleOnly();
+      const container = document.getElementById('logs-content-container');
+      const history = [...(state.cashReconciliations || [])].reverse();
+
+      container.innerHTML = `
+        <form onsubmit="saveCashShotRecord(event)" class="space-y-4 mb-6 p-4 rounded-2xl bg-stone-50 border border-stone-200/90">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-black text-stone-900">Daily Cash Reconciliation (Shot Calculator)</h3>
+              <p class="text-[11px] text-stone-500">Auto-pulls paid sales, credit repayments, GRN purchases &amp; spouse cash credit for the selected date</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="shot-date" type="date" value="${todayIsoDate()}" onchange="autoFillCashShotForDate()" class="px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-bold">
+              <button type="button" onclick="autoFillCashShotForDate()" class="tactile-btn px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">Auto-Pull Day</button>
+            </div>
+          </div>
+
+          <!-- Opening Balances -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-extrabold text-stone-600 mb-1">Opening Cash</label>
+              <input id="shot-open-cash" type="number" min="0" step="any" value="0" oninput="this.dataset.edited='1'; recalcCashShot()" class="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-stone-600 mb-1">Opening M-Pesa</label>
+              <input id="shot-open-mpesa" type="number" min="0" step="any" value="0" oninput="this.dataset.edited='1'; recalcCashShot()" class="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-stone-600 mb-1">Opening Bank</label>
+              <input id="shot-open-bank" type="number" min="0" step="any" value="0" oninput="this.dataset.edited='1'; recalcCashShot()" class="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+            </div>
+          </div>
+
+          <!-- Inflows & Outflows -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 space-y-2">
+              <div class="text-[11px] font-black text-emerald-900 uppercase">Cash Inflows (+)</div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-stone-600">Paid Sales</label>
+                  <input id="shot-sales" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-stone-600">Debts Paid</label>
+                  <input id="shot-debts-paid" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-stone-600">Owner Addition</label>
+                  <input id="shot-owner-add" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-rose-50/50 border border-rose-200/70 space-y-2">
+              <div class="text-[11px] font-black text-rose-900 uppercase">Cash Outflows (-)</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-stone-600">Purchases Paid</label>
+                  <input id="shot-purchases-paid" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full mt-0.5 px-2 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-stone-600">Expenses Paid</label>
+                  <input id="shot-expenses-paid" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full mt-0.5 px-2 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-stone-600">Drawings</label>
+                  <input id="shot-drawings" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full mt-0.5 px-2 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-stone-600">Spouse Cash</label>
+                  <input id="shot-spouse-cash" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full mt-0.5 px-2 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Actual Closing Balances -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-extrabold text-stone-600 mb-1">Actual Closing Cash</label>
+              <input id="shot-close-cash" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-stone-600 mb-1">Actual Closing M-Pesa</label>
+              <input id="shot-close-mpesa" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-stone-600 mb-1">Actual Closing Bank</label>
+              <input id="shot-close-bank" type="number" min="0" step="any" value="0" oninput="recalcCashShot()" class="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-black tabular-nums">
+            </div>
+          </div>
+
+          <div id="shot-result-box"></div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
+            <input id="shot-notes" type="text" placeholder="Reconciliation notes (e.g. Verified by manager)" class="flex-1 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold">
+            <button type="submit" class="tactile-btn px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">Save Cash Shot</button>
+          </div>
+        </form>
+
+        <h4 class="text-xs font-black text-stone-800 uppercase tracking-wide mb-2">Saved Cash Reconciliations</h4>
+        ${history.length === 0 ? '<p class="text-xs text-stone-400 italic py-4 text-center">No saved reconciliations yet.</p>' : `
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-stone-200 text-[11px] font-extrabold text-stone-500 uppercase">
+                <th class="py-2 px-3">Date</th>
+                <th class="py-2 px-3">Opening</th>
+                <th class="py-2 px-3">Expected Close</th>
+                <th class="py-2 px-3">Actual Close</th>
+                <th class="py-2 px-3">Shot / Status</th>
+                <th class="py-2 px-3">Notes</th>
+                <th class="py-2 px-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              ${history.map(r => {
+                const isShort = r.shot > 0.009;
+                const isOver = r.shot < -0.009;
+                const badge = isShort
+                  ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-black text-[10px]">Short ${formatMoney(r.shot)}</span>`
+                  : (isOver
+                    ? `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[10px]">Over ${formatMoney(Math.abs(r.shot))}</span>`
+                    : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">Balanced</span>`);
+                return `
+                  <tr class="hover:bg-stone-50/70">
+                    <td class="py-2 px-3 font-bold text-stone-800 whitespace-nowrap">${escapeHtml(r.date)}</td>
+                    <td class="py-2 px-3 tabular-nums">${formatMoney(r.openingTotal)}</td>
+                    <td class="py-2 px-3 tabular-nums font-bold">${formatMoney(r.expectedClosing)}</td>
+                    <td class="py-2 px-3 tabular-nums font-bold">${formatMoney(r.closingTotal)}</td>
+                    <td class="py-2 px-3">${badge}</td>
+                    <td class="py-2 px-3 text-stone-500">${escapeHtml(r.notes || '—')}</td>
+                    <td class="py-2 px-3 text-right">
+                      <button type="button" onclick="deleteCashShotRecord('${escapeHtml(r.id)}')" class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-extrabold">Delete</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `}
+      `;
+
+      autoFillCashShotForDate();
+      return;
+    }
+    if (typeof prevRenderLogs === 'function') prevRenderLogs();
+  };
+
+  // 5. CSV Export support
+  const prevExportCSV = window.exportActiveLogCSV;
+  window.exportActiveLogCSV = function () {
+    if (typeof activeLogTab !== 'undefined' && activeLogTab === 'cash-shot') {
+      const lines = [['Date', 'Opening_Total', 'Paid_Sales', 'Debts_Paid', 'Owner_Add', 'Purchases_Paid', 'Expenses_Paid', 'Drawings', 'Spouse_Cash', 'Expected_Close', 'Actual_Close', 'Shot', 'Notes'].join(',')];
+      (state.cashReconciliations || []).forEach(r => {
+        lines.push([r.date, r.openingTotal, r.sales, r.debtsPaid, r.ownerAdd, r.purchasesPaid, r.expensesPaid, r.drawings, r.spouseCash, r.expectedClosing, r.closingTotal, r.shot, r.notes].map(escapeCSVCell).join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'prodflow_cash_shot.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported prodflow_cash_shot.csv');
+      return;
+    }
+    if (typeof prevExportCSV === 'function') prevExportCSV();
+  };
+
+  injectCashShotUI();
+})();
+</script>
 </body>
 </html>
